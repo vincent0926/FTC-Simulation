@@ -1,0 +1,17 @@
+Library/
+Temp/
+obj/
+Logs/
+UserSettings/
+Build/
+TestResults/
+ImportSamples/
+.superpowers/
+Tools/field-cad/
+Tools/step2glb/node_modules/
+*.csproj
+*.sln
+*.sln.*
+*.slnx
+*.log
+.vscode/

@@ -1,0 +1,17 @@
+{
+    "name": "FtcSim",
+    "rootNamespace": "FtcSim",
+    "references": [
+        "Unity.InputSystem",
+        "GLTFast"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
