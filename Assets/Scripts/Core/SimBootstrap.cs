@@ -19,6 +19,27 @@ namespace FtcSim
             Physics.defaultSolverVelocityIterations = 2;
         }
 
+        // 情境沒有在時限內寫出結果就判定失敗,避免 batchmode 卡住(情境可在開始時調大)
+        public static float ScenarioTimeoutSeconds = 60f;
+
+        static void RunScenario(string arg, Action start)
+        {
+            new GameObject("ScenarioWatchdog").AddComponent<ScenarioWatchdog>().Init(arg);
+            try { start(); }
+            catch (Exception e) { Debug.LogException(e); ScenarioResult.Fail(arg.TrimStart('-'), "exception: " + e.Message, null); }
+        }
+
+        class ScenarioWatchdog : MonoBehaviour
+        {
+            string test; float startTime;
+            public void Init(string arg) { test = arg.TrimStart('-'); startTime = Time.realtimeSinceStartup; }
+            void Update()
+            {
+                if (ScenarioResult.Done) { Destroy(gameObject); return; }
+                if (Time.realtimeSinceStartup - startTime > ScenarioTimeoutSeconds) { ScenarioResult.Fail(test, "timeout: no result within " + ScenarioTimeoutSeconds + " s", null); Destroy(gameObject); }
+            }
+        }
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Init()
         {
@@ -45,7 +66,7 @@ namespace FtcSim
             camObj.transform.SetPositionAndRotation(new Vector3(0f, 6f, -6f), Quaternion.Euler(45f, 0f, 0f));
 
             foreach (var kv in scenarios)
-                if (Args.Has(kv.Key)) { kv.Value(); return; }
+                if (Args.Has(kv.Key)) { RunScenario(kv.Key, kv.Value); return; }
             // 沒有情境旗標:主選單於之後的任務加入
         }
     }

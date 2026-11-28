@@ -9,11 +9,16 @@ namespace FtcSim
     {
         class Payload { public string test; public bool passed; public string reason; public object data; }
 
+        // 已寫出結果(看門狗用)
+        public static bool Done { get; private set; }
+
         public static void Pass(string test, object data) => Write(test, true, null, data);
         public static void Fail(string test, string reason, object data) => Write(test, false, reason, data);
 
         static void Write(string test, bool passed, string reason, object data)
         {
+            if (Done) return; // 只寫第一個結果(例如逾時後情境才完成)
+            Done = true;
             try
             {
                 string root = Directory.GetParent(Application.dataPath).FullName;

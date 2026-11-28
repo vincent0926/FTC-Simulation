@@ -3,7 +3,7 @@
     "rootNamespace": "FtcSim",
     "references": [
         "Unity.InputSystem",
-        "GLTFast"
+        "glTFast"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
