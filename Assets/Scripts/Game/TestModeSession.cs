@@ -1,0 +1,123 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace FtcSim
+{
+    // 測試模式(設計文件 5.6):無時間限制;可隨時重置機器人、重置球、暫停;可選擇是否擺放遊戲物件。
+    // 內建開車:DrivePowers(-g1.left_stick_y, g1.left_stick_x, g1.right_stick_x)。
+    // back = 重置機器人;guide 或 Esc = 暫停選單(重置機器人 / 重置球 / 有無遊戲物件 / 回主畫面)。
+    // 一般手把的 Input System 讀不到 guide(Home)鍵,所以手把的 start 也開暫停選單(內建車沒用到 start)。
+    public static class TestModeSession
+    {
+        public static Alliance RobotAlliance = Alliance.Red;
+        public static bool PiecesEnabled = true;   // 有無遊戲物件(下次 ResetPieces 生效)
+        public static MecanumChassis Robot { get; private set; }
+        public static BuiltinRobot RobotModel { get; private set; }
+        public static InputRouter Router { get; private set; }
+        public static bool Active { get; private set; }
+        public static FtcGamepadState LastGamepad1;
+
+        static bool paused;
+        public static bool Paused
+        {
+            get => paused;
+            set { paused = value; Time.timeScale = value ? 0f : 1f; }
+        }
+
+        static GameObject driverGo;
+
+        public static void Begin()
+        {
+            End();
+            if (FieldBuilder.Root == null) FieldBuilder.Build();
+            Hive.EnsureBuilt();
+            Router = new InputRouter
+            {
+                Gamepad1Source = SettingsStore.Gamepad1Source,
+                Gamepad2Source = SettingsStore.Gamepad2Source,
+                PadSource = new FallbackPadSource(),
+            };
+            RobotModel = BuiltinRobot.Create(RobotAlliance);
+            Robot = RobotModel.Chassis;
+            GamePieceManager.PreloadAlliance = RobotAlliance;
+            ResetPieces();
+            driverGo = new GameObject("TestModeDriver");
+            driverGo.AddComponent<TestModeDriver>();
+            if (!Application.isBatchMode) driverGo.AddComponent<TestHud>();
+            var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
+            if (rig != null) { rig.Target = RobotModel.transform; rig.Orbit = false; rig.DriverAlliance = RobotAlliance; }
+            Paused = false;
+            Active = true;
+        }
+
+        public static void End()
+        {
+            if (driverGo != null) Object.Destroy(driverGo);
+            driverGo = null;
+            if (RobotModel != null) { RobotModel.gameObject.SetActive(false); Object.Destroy(RobotModel.gameObject); }
+            RobotModel = null; Robot = null;
+            var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
+            if (rig != null) { rig.Target = null; rig.Orbit = true; }
+            if (Active) Paused = false;
+            Active = false;
+        }
+
+        public static void ResetRobot()
+        {
+            if (Robot == null) return;
+            BuiltinRobot.StartPose(RobotAlliance, out var xz, out var h);
+            Robot.SetPose(xz, h);
+            for (int i = 0; i < 4; i++) Robot.WheelPower[i] = 0f;
+        }
+
+        // 有遊戲物件:照手冊開場擺放(含機器人預載);沒有:清空球,HIVE 回開場姿勢
+        public static void ResetPieces()
+        {
+            if (PiecesEnabled) GamePieceManager.ResetToMatchStart(true);
+            else
+            {
+                GamePieceManager.ClearAll();
+                Hive.EnsureBuilt();
+                Hive.ResetAllToMatchStart();
+            }
+        }
+
+        // 手把來源 = 第一/第二支手把但沒接上時改讀鍵盤(只有鍵盤也能開)。情境測試的 SetFake 在 InputRouter 先處理,不受影響。
+        public class FallbackPadSource : IPadSource
+        {
+            readonly InputSystemPadSource pads = new InputSystemPadSource();
+            readonly InputSystemKeyboardSource kb = new InputSystemKeyboardSource();
+            public static bool IsConnected(int padIndex) => padIndex >= 0 && padIndex < Gamepad.all.Count;
+            public RawPad Get(int padIndex) => IsConnected(padIndex) ? pads.Get(padIndex) : KeyboardMap.ToRaw(kb);
+        }
+
+        // 每幀讀 gamepad1 → 四輪功率;按鍵用前一幀狀態抓按下瞬間
+        class TestModeDriver : MonoBehaviour
+        {
+            bool prevBack, prevPause;
+
+            void Update()
+            {
+                if (Robot == null || Router == null) return;
+                bool blocked = Paused || MenuSystem.Blocking;
+                var g1 = Router.Read(1);
+                LastGamepad1 = g1;
+                var p = blocked ? (0f, 0f, 0f, 0f) : MecanumKinematics.DrivePowers(-g1.left_stick_y, g1.left_stick_x, g1.right_stick_x);
+                Robot.WheelPower[0] = p.Item1; Robot.WheelPower[1] = p.Item2; Robot.WheelPower[2] = p.Item3; Robot.WheelPower[3] = p.Item4;
+                Robot.Brake = true;
+
+                bool back = g1.back;
+                var kb = Keyboard.current;
+                // 同一幀選單剛用 Esc 關掉時不要又打開
+                bool esc = kb != null && kb.escapeKey.wasPressedThisFrame && MenuSystem.LastCloseFrame != Time.frameCount;
+                bool pause = g1.guide || g1.start;
+                if (!blocked)
+                {
+                    if (back && !prevBack) ResetRobot();
+                    if ((esc || (pause && !prevPause)) && MenuSystem.I != null) MenuSystem.I.ShowPause();
+                }
+                prevBack = back; prevPause = pause;
+            }
+        }
+    }
+}

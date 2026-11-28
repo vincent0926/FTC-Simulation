@@ -127,15 +127,18 @@ namespace FtcSim
                     Spawn(GamePieceKind.Pollen, pos, Vector3.zero);
         }
 
-        // 機器人預載(階段 1 放地上):機器人起始位置尚未定義(任務 8),先假設機器人靠己方聯盟牆、置中 (x = -1.56, z = 0,18 in 見方),
-        // 4 顆排在它靠 LOADING ZONE 那一側、離牆 0.13 m 起,z = 0.33(在機器人 |z| ≤ 0.23 與 LOADING ZONE z ≥ 0.607 之間)。藍方點對稱。
+        // 機器人預載(階段 1 放地上):內建機器人起始位置見 BuiltinRobot.StartPose(紅方車中心 (-1.559, 0)、車頭朝 +X、18 in 見方)。
+        // 4 顆沿車身排在車子左側(紅方 +Z 側)地上:離牆 0.13 m 起往場內排,z = 車半寬 + 5 cm + 球半徑 ≈ 0.314
+        // (在車身 |z| ≤ 0.229 與 LOADING ZONE z ≥ 0.607 之間)。藍方點對稱。
         public static IEnumerable<Vector3> PreloadPositions(Alliance a, float r)
         {
             float s = a == Alliance.Red ? 1f : -1f;
+            BuiltinRobot.StartPose(Alliance.Red, out var start, out _);
+            float z = start.y + BuiltinRobot.HalfSize + 0.05f + r;
             for (int i = 0; i < 4; i++)
             {
                 float x = -(FieldCad.WallInner - 0.13f) + i * (2f * r + 0.004f);
-                yield return new Vector3(s * x, r + Gap, s * 0.33f);
+                yield return new Vector3(s * x, r + Gap, s * z);
             }
         }
     }

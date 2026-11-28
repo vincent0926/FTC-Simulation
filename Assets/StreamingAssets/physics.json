@@ -27,5 +27,6 @@
   "hiveOverCenterTorque": 0.54,
   "hiveDamping": 2.0,
   "hiveMass": 4.0,
-  "tileFriction": 0.9
+  "tileFriction": 0.9,
+  "robotRollingResistance": 0.03
 }

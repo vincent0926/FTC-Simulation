@@ -34,7 +34,7 @@ namespace FtcSim
             public PieceDto pollen = new PieceDto();
             public PieceDto nectarRed = new PieceDto();
             public PieceDto nectarBlue = new PieceDto();
-            public float hiveOverCenterTorque = Unset, hiveDamping = Unset, hiveMass = Unset, tileFriction = Unset;
+            public float hiveOverCenterTorque = Unset, hiveDamping = Unset, hiveMass = Unset, tileFriction = Unset, robotRollingResistance = Unset;
         }
 
         readonly PieceParams[] _pieces = new PieceParams[3];
@@ -42,6 +42,8 @@ namespace FtcSim
         public float HiveDamping = 2.0f;
         public float HiveMass = 4.0f;   // HIVE 本體(會翻的部分)質量 kg
         public float TileFriction = 0.9f;
+        // 內建底盤的滾動阻力係數(減速度 = 係數 · g);只在 FLOAT 滑行、推不動時看得出來
+        public float RobotRollingResistance = 0.03f;
 
         public PieceParams Piece(GamePieceKind k) => _pieces[(int)k];
 
@@ -98,6 +100,7 @@ namespace FtcSim
             cfg.HiveDamping = Pick(dto.hiveDamping, cfg.HiveDamping, true, "hiveDamping", warnings);
             cfg.HiveMass = Pick(dto.hiveMass, cfg.HiveMass, false, "hiveMass", warnings);
             cfg.TileFriction = Pick(dto.tileFriction, cfg.TileFriction, true, "tileFriction", warnings);
+            cfg.RobotRollingResistance = Pick(dto.robotRollingResistance, cfg.RobotRollingResistance, true, "robotRollingResistance", warnings);
             return cfg;
         }
 

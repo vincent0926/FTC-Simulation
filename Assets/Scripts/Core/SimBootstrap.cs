@@ -71,9 +71,19 @@ namespace FtcSim
             cam.farClipPlane = 200f;
             camObj.transform.SetPositionAndRotation(new Vector3(0f, 6f, -6f), Quaternion.Euler(45f, 0f, 0f));
 
+            var rig = camObj.AddComponent<CameraRig>();
+            rig.Orbit = true;
+
             foreach (var kv in scenarios)
                 if (Args.Has(kv.Key)) { RunScenario(kv.Key, kv.Value); return; }
-            // 沒有情境旗標:主選單於之後的任務加入
+
+            // 沒有情境旗標:畫質設定、超取樣、場地(選單背景)、主選單
+            SettingsStore.Apply();
+            if (!Application.isBatchMode) camObj.AddComponent<SuperSample>();
+            FieldBuilder.Build();
+            FieldModel.Load();
+            GamePieceManager.ResetToMatchStart(false);
+            new GameObject("Menu").AddComponent<MenuSystem>();
         }
     }
 }
