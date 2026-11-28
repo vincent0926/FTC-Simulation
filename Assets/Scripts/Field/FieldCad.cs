@@ -27,6 +27,17 @@ namespace FtcSim
         public const float HivePivotY = 1.1163f;
         public const float HiveStopAngleDeg = 30.0f;
 
+        // HIVE 本體(am-5853,會翻的部分),HIVE 本地座標:原點 = 樞軸、+X = 鉸鏈軸、+Z = 長軸(兩個 CELL 在 ±Z 兩端)、
+        // +Y = 水平擺放時朝上。量法:紅方 HIVE 頂點轉到本地座標(先把開場 30° 轉回水平)取外框。
+        // CELL = 長方形通道,開口在長軸兩端(|z| = HiveOpeningZ),後壁(Back Skin)在 |z| = HiveBackSkinZ,深 0.305 = 12 in;
+        // 地板(Bottom Skin)在 y = HiveFloorY、頂板(Top Skin)在 y = HiveRoofY,高 0.361 ≈ 14 in;內寬 0.513 ≈ 20 in。
+        public const float HiveCellInnerHalfX = 0.2565f;   // Bottom Skin x -0.580..-0.067(相對樞軸 ±0.2565)
+        public const float HiveOuterHalfX = 0.2665f;       // Goal Rib x -0.590..-0.057
+        public const float HiveBackSkinZ = 0.240f;         // Back Skin |z| 0.240
+        public const float HiveOpeningZ = 0.545f;          // Rib / Bottom Skin 端點 |z| 0.545
+        public const float HiveFloorY = -0.038f;           // Bottom Skin 底面(AprilTag 貼在這裡朝下)
+        public const float HiveRoofY = 0.323f;             // Top Skin 上緣
+
         // FLOWER(am-5855):管軸位置與各層高度/孔徑
         public static readonly Vector3[] FlowerAxis =
         {

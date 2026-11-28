@@ -34,12 +34,13 @@ namespace FtcSim
             public PieceDto pollen = new PieceDto();
             public PieceDto nectarRed = new PieceDto();
             public PieceDto nectarBlue = new PieceDto();
-            public float hiveOverCenterTorque = Unset, hiveDamping = Unset, tileFriction = Unset;
+            public float hiveOverCenterTorque = Unset, hiveDamping = Unset, hiveMass = Unset, tileFriction = Unset;
         }
 
         readonly PieceParams[] _pieces = new PieceParams[3];
         public float HiveOverCenterTorque = 3.0f;
         public float HiveDamping = 2.0f;
+        public float HiveMass = 4.0f;   // HIVE 本體(會翻的部分)質量 kg
         public float TileFriction = 0.9f;
 
         public PieceParams Piece(GamePieceKind k) => _pieces[(int)k];
@@ -95,6 +96,7 @@ namespace FtcSim
             ApplyPiece(cfg.Piece(GamePieceKind.NectarBlue), dto.nectarBlue, "nectarBlue", warnings);
             cfg.HiveOverCenterTorque = Pick(dto.hiveOverCenterTorque, cfg.HiveOverCenterTorque, false, "hiveOverCenterTorque", warnings);
             cfg.HiveDamping = Pick(dto.hiveDamping, cfg.HiveDamping, true, "hiveDamping", warnings);
+            cfg.HiveMass = Pick(dto.hiveMass, cfg.HiveMass, false, "hiveMass", warnings);
             cfg.TileFriction = Pick(dto.tileFriction, cfg.TileFriction, true, "tileFriction", warnings);
             return cfg;
         }

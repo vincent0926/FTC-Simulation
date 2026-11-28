@@ -24,7 +24,8 @@
     "dynamicFriction": 0.5,
     "rollingResistance": 0.02
   },
-  "hiveOverCenterTorque": 3.0,
+  "hiveOverCenterTorque": 0.54,
   "hiveDamping": 2.0,
+  "hiveMass": 4.0,
   "tileFriction": 0.9
 }

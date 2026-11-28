@@ -22,6 +22,9 @@ namespace FtcSim
         // 情境沒有在時限內寫出結果就判定失敗,避免 batchmode 卡住(情境可在開始時調大)
         public static float ScenarioTimeoutSeconds = 60f;
 
+        // 啟動時讀 physics.json 的警告(缺欄位、不合法值);空 = 全部讀到
+        public static List<string> PhysicsWarnings = new List<string>();
+
         static void RunScenario(string arg, Action start)
         {
             new GameObject("ScenarioWatchdog").AddComponent<ScenarioWatchdog>().Init(arg);
@@ -44,6 +47,9 @@ namespace FtcSim
         static void Init()
         {
             ConfigurePhysics();
+            // physics.json(估計值):缺欄位/不合法值用預設並警告
+            PhysicsWarnings = PhysicsConfig.LoadFromStreamingAssets();
+            if (PhysicsWarnings.Count > 0) Debug.LogWarning("[physics.json] " + string.Join(", ", PhysicsWarnings));
 
             var light = new GameObject("Sun").AddComponent<Light>();
             light.type = LightType.Directional;
