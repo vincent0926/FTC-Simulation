@@ -1,0 +1,30 @@
+{
+  "_note": "估計值，待實測校正",
+  "pollen": {
+    "diameter": 0.071,
+    "mass": 0.030,
+    "bounciness": 0.45,
+    "staticFriction": 0.6,
+    "dynamicFriction": 0.5,
+    "rollingResistance": 0.02
+  },
+  "nectarRed": {
+    "diameter": 0.091,
+    "mass": 0.050,
+    "bounciness": 0.45,
+    "staticFriction": 0.6,
+    "dynamicFriction": 0.5,
+    "rollingResistance": 0.02
+  },
+  "nectarBlue": {
+    "diameter": 0.091,
+    "mass": 0.050,
+    "bounciness": 0.45,
+    "staticFriction": 0.6,
+    "dynamicFriction": 0.5,
+    "rollingResistance": 0.02
+  },
+  "hiveOverCenterTorque": 3.0,
+  "hiveDamping": 2.0,
+  "tileFriction": 0.9
+}
