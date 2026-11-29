@@ -94,7 +94,8 @@ namespace FtcSim
         // 每幀讀 gamepad1 → 四輪功率;按鍵用前一幀狀態抓按下瞬間
         class TestModeDriver : MonoBehaviour
         {
-            bool prevBack, prevPause;
+            // 起始視為「按住」：進入測試模式時 Enter 仍按著，不能立刻觸發暫停
+            bool prevBack = true, prevPause = true;
 
             void Update()
             {
@@ -116,7 +117,9 @@ namespace FtcSim
                     if (back && !prevBack) ResetRobot();
                     if ((esc || (pause && !prevPause)) && MenuSystem.I != null) MenuSystem.I.ShowPause();
                 }
-                prevBack = back; prevPause = pause;
+                // 選單開著時鎖住：按鍵要先放開，關閉選單後才會再觸發（避免按 Enter 繼續又跳回暫停）
+                if (blocked) { prevBack = true; prevPause = true; }
+                else { prevBack = back; prevPause = pause; }
             }
         }
     }
