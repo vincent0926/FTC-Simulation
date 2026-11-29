@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -9,6 +10,9 @@ public static class BuildTool
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
     const string OutDir = "Build/FTC-Sim";
+    public const string Version = "0.1.0";
+    static string ZipPath => "Build/FTC-Sim-win64-v" + Version + ".zip";
+    const string ReadmePath = "Tools/使用說明.txt";
 
     static void EnsureScene()
     {
@@ -47,6 +51,7 @@ public static class BuildTool
         IncludeShaders();
 
         PlayerSettings.productName = "FTC Simulator";
+        PlayerSettings.bundleVersion = Version;
         PlayerSettings.companyName = "FTC9427";
         PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
         PlayerSettings.defaultScreenWidth = 1600;
@@ -64,6 +69,40 @@ public static class BuildTool
         };
         var report = BuildPipeline.BuildPlayer(opts);
         Debug.Log("BUILD RESULT: " + report.summary.result + " errors=" + report.summary.totalErrors);
-        EditorApplication.Exit(report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded ? 0 : 1);
+        bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
+        if (ok)
+        {
+            try { MakeZip(); }
+            catch (System.Exception e) { Debug.LogError("ZIP FAILED: " + e); ok = false; }
+        }
+        EditorApplication.Exit(ok ? 0 : 1);
+    }
+
+    // 不打包的東西:情境測試結果、Unity 的除錯備份資料夾、log
+    static bool Skip(string rel)
+    {
+        string top = rel.Split('/')[0];
+        return top == "TestResults" || top.Contains("_BackUpThisFolder_") || top.Contains("_DoNotShip")
+            || rel.EndsWith(".log");
+    }
+
+    static void MakeZip()
+    {
+        if (File.Exists(ZipPath)) File.Delete(ZipPath);
+        string root = Path.GetFullPath(OutDir);
+        int n = 0;
+        using (var zip = ZipFile.Open(ZipPath, ZipArchiveMode.Create))
+        {
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories))
+            {
+                string rel = f.Substring(root.Length + 1).Replace('\\', '/');
+                if (Skip(rel)) continue;
+                zip.CreateEntryFromFile(f, "FTC-Sim/" + rel, System.IO.Compression.CompressionLevel.Optimal);
+                n++;
+            }
+            if (!File.Exists(ReadmePath)) throw new FileNotFoundException("缺少使用說明", ReadmePath);
+            zip.CreateEntryFromFile(ReadmePath, "FTC-Sim/使用說明.txt");
+        }
+        Debug.Log("ZIP: " + ZipPath + " files=" + (n + 1));
     }
 }
