@@ -1,6 +1,6 @@
-# FTC 9427 模擬器（BIOBUZZ 2026–27）
+# FTC31256Simulator
 
-FTC 9427 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽季 **BIOBUZZ** 的場地、球和 HIVE 物理，有兩個用途：
+FTC 31256 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽季 **BIOBUZZ** 的場地、球和 HIVE 物理，有兩個用途：
 
 1. **練開車**：沒有實體機器人或場地時，用 REV 手把（或鍵盤）在接近真實的場地上練操作。
 2. **在家測程式**（階段 2 起）：把隊上 Android Studio 寫的 TeamCode 直接丟進來跑，**程式碼不用為了模擬器改任何一行**。
