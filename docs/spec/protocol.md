@@ -58,7 +58,7 @@ Java 程序 = 模擬 Control Hub，載入假 FTC SDK 與隊上 TeamCode。Unity 
 
 ### `MOTORS`（Java → Unity）
 
-對應同一個 `tickIndex`。每個馬達一筆（依 §5 硬體表順序）：
+`uint32 tickIndex`（對應同一個 TICK）、`uint8 count`，之後每個馬達一筆（依 §5 硬體表順序），每筆 7 bytes（float power、uint8 runMode、uint8 zeroPower、uint8 resetEncoder）：
 
 | 欄位 | 型別 | 說明 |
 |---|---|---|

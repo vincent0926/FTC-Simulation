@@ -17,4 +17,10 @@ $cls = Join-Path $here 'out\classes'
 if ($LASTEXITCODE -ne 0) { throw '測試編譯失敗' }
 $ejml = Get-ChildItem (Join-Path $env:USERPROFILE '.gradle\caches\modules-2\files-2.1\org.ejml') -Recurse -Filter '*.jar' | ? { $_.Name -notmatch 'sources|javadoc' } | % { $_.FullName }
 & java -cp "$t;$cls" ScannerTest $fake $ftclib $fx $good (Join-Path $ref 'pedro-core.jar') (Join-Path $ref 'pedro-revhub.jar') (Join-Path $ref 'pedro-tuning.jar') @ejml
-exit $LASTEXITCODE
+$scanExit = $LASTEXITCODE
+& javac -encoding UTF-8 -d $t -cp $cls (Join-Path $here 'test\BridgeTest.java')
+if ($LASTEXITCODE -ne 0) { throw 'BridgeTest compile failed' }
+$golden = Join-Path $tools '..\docs\spec\protocol-golden.hex'
+& java -cp "$t;$cls" BridgeTest $golden $cls
+$bridgeExit = $LASTEXITCODE
+exit ([Math]::Max($scanExit, $bridgeExit))
