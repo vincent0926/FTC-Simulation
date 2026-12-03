@@ -1,0 +1,67 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+
+namespace FtcSim.Bridge
+{
+    /// <summary>啟動與結束 Java 機器人程序。Dispose 時一定 kill，避免孤兒程序；Java 端也會在斷線時自行退出。</summary>
+    public sealed class RobotHostProcess : IDisposable
+    {
+        Process process;
+        readonly StringBuilder log = new StringBuilder();
+        public string Log { get { lock (log) return log.ToString(); } }
+        public bool HasExited => process == null || process.HasExited;
+        public int Id => process?.Id ?? -1;
+
+        /// <summary>找 java.exe：JAVA_HOME → PATH。找不到回傳 null（畫面應顯示「找不到 JDK」）。</summary>
+        public static string FindJava()
+        {
+            var home = Environment.GetEnvironmentVariable("JAVA_HOME");
+            if (!string.IsNullOrEmpty(home))
+            {
+                var p = Path.Combine(home, "bin", "java.exe");
+                if (File.Exists(p)) return p;
+            }
+            var path = Environment.GetEnvironmentVariable("PATH") ?? "";
+            foreach (var dir in path.Split(Path.PathSeparator))
+            {
+                if (string.IsNullOrWhiteSpace(dir)) continue;
+                try
+                {
+                    var p = Path.Combine(dir.Trim('"'), "java.exe");
+                    if (File.Exists(p)) return p;
+                }
+                catch (ArgumentException) { }
+            }
+            return null;
+        }
+
+        public void Start(string javaExe, string classpath, int port, string mainClass = "com.ftcsim.host.Main")
+        {
+            var psi = new ProcessStartInfo(javaExe, $"-cp \"{classpath}\" {mainClass} --port {port}")
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                StandardOutputEncoding = Encoding.UTF8,
+                StandardErrorEncoding = Encoding.UTF8,
+            };
+            process = Process.Start(psi);
+            process.OutputDataReceived += (s, e) => { if (e.Data != null) lock (log) log.AppendLine(e.Data); };
+            process.ErrorDataReceived += (s, e) => { if (e.Data != null) lock (log) log.AppendLine(e.Data); };
+            process.BeginOutputReadLine();
+            process.BeginErrorReadLine();
+        }
+
+        public bool WaitForExit(int ms) => process == null || process.WaitForExit(ms);
+
+        public void Dispose()
+        {
+            try { if (process != null && !process.HasExited) process.Kill(); } catch (Exception) { }
+            try { process?.Dispose(); } catch (Exception) { }
+            process = null;
+        }
+    }
+}
