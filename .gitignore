@@ -16,3 +16,5 @@ Tools/step2glb/node_modules/
 *.log
 .vscode/
 Tools/sdk-ref/
+Tools/sdk-src/
+Tools/fake-sdk/out/

@@ -162,13 +162,29 @@ org/firstinspires/ftc/robotcore/external/navigation/Orientation#thirdAngleF
 - `VoltageSensor#getVoltage`（Task 7）
 - `Telemetry`：`addData`、`addLine`、`update`、`clear`、`setAutoClear`
 
-## C. Pedro 3.0.2 / tuning 1.0.0 引用的外部符號
+## C. Pedro 3.0.2 / tuning 1.0.0 引用的外部符號（Task 3 實測，對 fake-sdk.jar 比對）
 
-掃描指令：`java Tools/robot-host/tools/ListRefs.java Tools/sdk-ref/pedro-core.jar`（並對 `pedro-revhub.jar`、`pedro-tuning.jar` 重複）。
-**Phase 2 不實作**；載入時掃描只標示「缺少，Phase 5 實作」。
+指令：`java Tools/robot-host/tools/CheckSurface.java Tools/sdk-ref/pedro-<x>.jar Tools/fake-sdk/out/fake-sdk.jar com/pedropathing/,org/ejml/`
+
+- **pedro-core**：0 項缺少（純數學/路徑，不依賴 SDK）
+- **pedro-revhub**（Mecanum/Swerve 底盤、定位器）：缺少的有 `GoBildaPinpointDriver`、`OctoQuad`、`SparkFunOTOS`、`IMU`（新版）、`YawPitchRollAngles`、`Pose2D`、`AnalogInput`。**Phase 5 實作**（`Mecanum` 這條路徑本身可達範圍內 0 項缺少）
+- **pedro-tuning**：另外依賴重套件 —— `gson`、`NanoHTTPD`/`NanoWSD`（內建網頁伺服器）、`dev.frozenmilk.sinister`（OpMode 註冊掃描）、`FtcEventLoop`、`OpModeManagerImpl`、`android.content.Context`。Pedro tuning 調參程式需要 Phase 5 另行處理（可能要替身或略過網頁伺服器部分）
+
+載入時掃描對這些符號回報 `phase5`，不讓 OpMode 跑到一半才爆。
 
 ## D. 已知缺口與決定
 
 - `android.graphics.Color`、`android.os.Build*`、`android.util.Log`：提供最小替身（FTCLib 引用）
 - `BNO055IMU`（舊版 IMU）：FTCLib 引用，提供介面與 `Parameters`、`AngleUnit`；行為留待 Task 7 視使用情形決定
 - `ColorSensor`、`DistanceSensor`、`MotorConfigurationType`：只提供型別（FTCLib 載入需要）；沒有對應內建硬體
+
+## E. 假 SDK 的組成（Task 3 實作）
+
+`Tools/fake-sdk/build.ps1` 產生 `Tools/fake-sdk/out/fake-sdk.jar`，由兩部分組成：
+
+1. **從真 SDK 原樣複製的乾淨閉包**（`clean-roots.txt`，`Tools/robot-host/tools/CopyClean.java`）：介面、列舉、註解（`DcMotor`、`DcMotorEx`、`Servo`、`Telemetry`、`AngleUnit`、`TeleOp` 等），確保簽名與真 SDK 逐位元相同。閉包同時追蹤方法描述子與泛型簽名裡的型別（`Telemetry.addData(String, Func)` 需要 `Func`）。只複製不碰 android\/gson 等重套件的類別。**此 jar 在本機從使用者自己的 Gradle 快取建置，不進版控；發佈時需附 FTC SDK 的 BSD-3-Clause-Clear 授權聲明。**
+2. **手寫來源**（`Tools/fake-sdk/src/`）：`OpMode`、`LinearOpMode`、`Gamepad`、`HardwareMap`、`ElapsedTime`、`MotorConfigurationType`、`Orientation`、`BNO055IMU`、`PIDCoefficients`、`PIDFCoefficients`、`android.*` 替身，以及模擬器專用的 `com.ftcsim.host.SimClock`、`OpModeAccess`。
+
+## F. 目前尚未實作（後續任務）
+
+`DcMotor`/`Servo`/`Telemetry` 的**實作類別**與 `IMU`（新版）、`VoltageSensor` 實作（Task 5、7）；`HardwareMap` 的裝置由模擬器依內建車硬體表 `put`。

@@ -1,0 +1,25 @@
+# 從真 SDK 原樣複製的根類別（閉包內不可碰 android 等）
+com/qualcomm/robotcore/hardware/HardwareDevice
+com/qualcomm/robotcore/hardware/DcMotorSimple
+com/qualcomm/robotcore/hardware/DcMotor
+com/qualcomm/robotcore/hardware/DcMotorEx
+com/qualcomm/robotcore/hardware/CRServo
+com/qualcomm/robotcore/hardware/Servo
+com/qualcomm/robotcore/hardware/ColorSensor
+com/qualcomm/robotcore/hardware/DistanceSensor
+com/qualcomm/robotcore/util/Range
+org/firstinspires/ftc/robotcore/external/Telemetry
+org/firstinspires/ftc/robotcore/external/navigation/AngleUnit
+org/firstinspires/ftc/robotcore/external/navigation/DistanceUnit
+com/qualcomm/robotcore/eventloop/opmode/TeleOp
+com/qualcomm/robotcore/eventloop/opmode/Autonomous
+com/qualcomm/robotcore/eventloop/opmode/Disabled
+com/qualcomm/robotcore/hardware/DcMotorController
+com/qualcomm/robotcore/hardware/ServoController
+com/qualcomm/robotcore/hardware/VoltageSensor
+com/qualcomm/robotcore/hardware/PIDCoefficients
+com/qualcomm/robotcore/hardware/PIDFCoefficients
+org/firstinspires/ftc/robotcore/external/navigation/AxesReference
+org/firstinspires/ftc/robotcore/external/navigation/AxesOrder
+org/firstinspires/ftc/robotcore/external/navigation/CurrentUnit
+com/qualcomm/robotcore/hardware/MotorControlAlgorithm

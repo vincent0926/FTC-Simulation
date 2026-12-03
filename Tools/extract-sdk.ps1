@@ -1,4 +1,4 @@
-# 從 Gradle 快取解出 FTC SDK / FTCLib / Pedro 的 classes.jar 到 Tools/sdk-ref/（僅供編譯與 javap 參考，不進版控）
+﻿# 從 Gradle 快取解出 FTC SDK / FTCLib / Pedro 的 classes.jar 到 Tools/sdk-ref/（僅供編譯與 javap 參考，不進版控）
 $ErrorActionPreference = 'Stop'
 $cache = Join-Path $env:USERPROFILE '.gradle\caches\modules-2\files-2.1'
 $out = Join-Path $PSScriptRoot 'sdk-ref'
