@@ -23,4 +23,17 @@ if ($LASTEXITCODE -ne 0) { throw 'BridgeTest compile failed' }
 $golden = Join-Path $tools '..\docs\spec\protocol-golden.hex'
 & java -cp "$t;$cls" BridgeTest $golden $cls
 $bridgeExit = $LASTEXITCODE
-exit ([Math]::Max($scanExit, $bridgeExit))
+& javac -encoding UTF-8 -d $t -cp $cls (Join-Path $here 'test\CompilerTest.java')
+if ($LASTEXITCODE -ne 0) { throw 'CompilerTest compile failed' }
+$work = Join-Path $here 'out\work'
+# 團隊函式庫夾具：用真 SDK 編譯（內含假 SDK 沒有的 LED），打包成 jar 當作 --lib
+$teamlibCls = Join-Path $t 'teamlib-classes'; New-Item -ItemType Directory -Force $teamlibCls | Out-Null
+& javac -encoding UTF-8 -d $teamlibCls -cp $realCp (Join-Path $here 'test\fixtures-lib\teamlib\LedHelper.java')
+if ($LASTEXITCODE -ne 0) { throw 'teamlib compile failed' }
+$teamlib = Join-Path $t 'teamlib.jar'
+& jar cf $teamlib -C $teamlibCls .
+$libs = @($fake, $ftclib) + @($ejml) + @($teamlib) + @((Join-Path $ref 'pedro-core.jar'), (Join-Path $ref 'pedro-revhub.jar'), (Join-Path $ref 'pedro-tuning.jar'))
+$mixed = Join-Path $here 'test\teamcode-mixed'
+& java "-DmixedDir=$mixed" -cp "$t;$cls" CompilerTest $cls (Join-Path $tools 'sample-teamcode') $work @libs
+$compilerExit = $LASTEXITCODE
+exit ([Math]::Max([Math]::Max($scanExit, $bridgeExit), $compilerExit))

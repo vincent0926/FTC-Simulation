@@ -91,6 +91,9 @@ RUN_USING_ENCODER 的速度閉迴路（`setVelocity`）：Phase 2 在假 SDK 內
 
 每筆：`string fromClass, string owner, string member(含 descriptor；整個類別缺少時為空), string reason`，`reason` ∈ `notImplemented`（假 SDK 沒有）、`phase5`（Pedro / Pinpoint / LynxModule 等已知後續階段）。
 
+- `fromClass` 是**作為掃描起點的 OpMode 類別**（dotted 名稱，如 `org.firstinspires.ftc.teamcode.Auto`），不是實際引用該符號的類別。Java 對每個 OpMode 分開掃描，Unity 依此只擋住會失敗的 OpMode，其餘照常可 INIT。
+- 同一個 OpMode 內，同一個 `owner#member` 只回報一次。
+
 ## 7. 測試用 golden bytes
 
 Task 2 Step 1 把下列範例訊息的位元組存成雙邊共用的 `docs/spec/protocol-golden.hex`，C# 與 Java 各自測編解碼與它一致：
