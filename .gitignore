@@ -15,3 +15,4 @@ Tools/step2glb/node_modules/
 *.slnx
 *.log
 .vscode/
+Tools/sdk-ref/
