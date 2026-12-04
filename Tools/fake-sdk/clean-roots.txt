@@ -23,3 +23,10 @@ org/firstinspires/ftc/robotcore/external/navigation/AxesReference
 org/firstinspires/ftc/robotcore/external/navigation/AxesOrder
 org/firstinspires/ftc/robotcore/external/navigation/CurrentUnit
 com/qualcomm/robotcore/hardware/MotorControlAlgorithm
+# Task 7：新版 IMU（YawPitchRollAngles 等）
+com/qualcomm/robotcore/hardware/IMU
+com/qualcomm/robotcore/hardware/ImuOrientationOnRobot
+com/qualcomm/hardware/rev/RevImuOrientationOnRobot
+org/firstinspires/ftc/robotcore/external/navigation/YawPitchRollAngles
+org/firstinspires/ftc/robotcore/external/navigation/AngularVelocity
+org/firstinspires/ftc/robotcore/external/navigation/Quaternion

@@ -173,9 +173,9 @@
 
 **Interfaces:** `getCurrentPosition()`、`getVelocity()`、`setMode(RUN_USING_ENCODER / STOP_AND_RESET_ENCODER ...)`、`setZeroPowerBehavior`；`IMU.getRobotYawPitchRollAngles()`、`resetYaw()`；電壓固定 12.5 V
 
-- [ ] **Step 1:** 測試：`Encoder_ResetZeroes`、`Imu_ResetYaw`、`ZeroPowerBehavior_MapsToChassisBrake`，預期 FAIL
-- [ ] **Step 2:** 實作；預期 PASS
-- [ ] **Step 3: Commit** `feat: encoders, IMU and voltage over bridge`
+- [x] **Step 1:** 測試：JVM `OpModeRunnerTest`（`Encoder_ResetZeroes`、`Imu_ResetYaw`、電壓、ZeroPower／RunMode 帶出）；EditMode（`EncoderVelocity_*`、`ZeroPowerBehavior_MapsToChassisBrake`）
+- [x] **Step 2:** 實作。**與原計畫不同：** `STOP_AND_RESET_ENCODER` 在 Java 端用偏移實作，Unity 不歸零底盤編碼器（輪子外觀依賴累計值）；`MOTORS.resetEncoder` 僅供資訊（protocol.md §4）。IMU 用真 SDK 的 `IMU`／`YawPitchRollAngles`／`AngularVelocity`／`Quaternion` 原樣複製；`RevHubOrientationOnRobot`（方向設定不影響輸出）、`OpenGLMatrix`（只留類別外殼）、`QuaternionBasedImuHelper`（只留一個靜態方法）為手寫
+- [x] **Step 3: Commit**
 
 ---
 

@@ -37,6 +37,7 @@ public final class SimSession implements Session {
     private final SimMotor[] motors = new SimMotor[MOTOR_NAMES.length];
     private final HardwareMap hardwareMap = new HardwareMap();
     private final SimTelemetry telemetry;
+    private final SimSensors sensors = new SimSensors();
 
     private volatile OpMode opMode;
     private volatile Thread thread;
@@ -50,6 +51,8 @@ public final class SimSession implements Session {
             motors[i] = new SimMotor(i, TICKS_PER_REV, MAX_RPM);
             hardwareMap.put(MOTOR_NAMES[i], motors[i].device);
         }
+        hardwareMap.put("imu", sensors.imu);
+        hardwareMap.put("Control Hub", sensors.voltage);
     }
 
     // ---------- Session ----------
@@ -103,6 +106,7 @@ public final class SimSession implements Session {
             if (t.encoderTicks() != null && i < t.encoderTicks().length) motors[i].encoderTicks = t.encoderTicks()[i];
             if (t.encoderVel() != null && i < t.encoderVel().length) motors[i].encoderVel = t.encoderVel()[i];
         }
+        sensors.yaw = t.yaw(); sensors.pitch = t.pitch(); sensors.roll = t.roll(); sensors.yawRate = t.yawRate(); sensors.battery = t.battery();
         SimClock.advanceAndWait(t.simTimeNs(), PARK_TIMEOUT_MS, () -> finished);
     }
 

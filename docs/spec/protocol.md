@@ -83,7 +83,7 @@ JDK 20 起 `Thread.stop()` 已不能用，所以 STOP 是**協作式**的：
 | `power` | float | 假 SDK 已套用 `Direction`（REVERSE 時為 `-setPower` 值），範圍 [-1, 1] |
 | `runMode` | uint8 | 0=RUN_WITHOUT_ENCODER、1=RUN_USING_ENCODER、2=RUN_TO_POSITION、3=STOP_AND_RESET_ENCODER、4 以上保留 |
 | `zeroPower` | uint8 | 0=BRAKE、1=FLOAT（內建車四輪取 FL 的值；不一致時以 BRAKE 為準，並寫入 log） |
-| `resetEncoder` | uint8 | 1 = 本 tick 要把編碼器歸零（由 `STOP_AND_RESET_ENCODER` 產生） |
+| `resetEncoder` | uint8 | 1 = 這個 tick 發生了 `STOP_AND_RESET_ENCODER`（**僅供資訊**）。歸零由假 SDK 以偏移實作（重置模式下 `getCurrentPosition()` 讀 0），Unity **不要**把底盤編碼器歸零——輪子外觀與之後的 TICK 都依賴累計值 |
 
 RUN_USING_ENCODER 的速度閉迴路（`setVelocity`）：Phase 2 在假 SDK 內以「功率 = 目標速度 / 馬達最大 tick 速度」近似，不做 PID。
 

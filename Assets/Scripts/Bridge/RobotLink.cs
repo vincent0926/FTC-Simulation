@@ -65,6 +65,13 @@ namespace FtcSim.Bridge
             });
         }
 
+        /// <summary>輪子角速度（rad/s，正 = 推車往前）→ 編碼器速度（ticks/s，已套 mountSign、未套 Direction）。</summary>
+        public static double EncoderVelTicksPerSec(float wheelOmegaRad, double ticksPerRev, float gearRatio, float mountSign) =>
+            wheelOmegaRad / (2.0 * Math.PI) * ticksPerRev * gearRatio * mountSign;
+
+        /// <summary>ZeroPowerBehavior → 底盤 Brake。內建車四輪共用一個設定，取 FL；沒有馬達資料時維持 BRAKE（protocol.md §4）。</summary>
+        public static bool BrakeFrom(Protocol.MotorsMsg m) => m.Motors.Length == 0 || m.Motors[0].ZeroPower == 0;
+
         void Fail(string why) { Status = HostStatus.Failed; StatusText = why; }
 
         /// <summary>關閉：送 STOP、SHUTDOWN，結束 Java，輪子功率歸零（交還給內建開車）。</summary>
@@ -137,7 +144,13 @@ namespace FtcSim.Bridge
                 Yaw = Chassis.HeadingRad,
                 YawRate = Chassis.OmegaRad,
             };
-            for (int i = 0; i < 4; i++) tick.EncoderTicks[i] = Chassis.EncoderTicks[i] * MountSign.Value[i];   // Direction 由假 SDK 處理
+            var spec = MotorCatalog.Get(Chassis.MotorId);
+            for (int i = 0; i < 4; i++)
+            {
+                tick.EncoderTicks[i] = Chassis.EncoderTicks[i] * MountSign.Value[i];   // Direction 由假 SDK 處理
+                tick.EncoderVel[i] = EncoderVelTicksPerSec(Chassis.WheelOmega[i], spec.TicksPerRev, Chassis.GearRatio, MountSign.Value[i]);
+            }
+            tick.Battery = Chassis.BatteryVoltage;
             tickIndex++;
             Model.OnSimTick(simNs);
 
@@ -145,7 +158,7 @@ namespace FtcSim.Bridge
             TickTimedOut = srv.LastTickTimedOut;
             Drain();
             for (int i = 0; i < 4 && i < m.Motors.Length; i++) Chassis.WheelPower[i] = Mathf.Clamp(m.Motors[i].Power, -1f, 1f) * MountSign.Value[i];
-            if (m.Motors.Length > 0) Chassis.Brake = m.Motors[0].ZeroPower == 0;
+            Chassis.Brake = BrakeFrom(m);
         }
     }
 }

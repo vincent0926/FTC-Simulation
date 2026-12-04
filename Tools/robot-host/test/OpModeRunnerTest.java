@@ -34,6 +34,20 @@ public class OpModeRunnerTest {
         return new Protocol.Tick(i, i * 8_333_333L, g, Protocol.GamepadBlock.EMPTY, new double[4], new double[4], 0, 0, 0, 0, 12.5f);
     }
 
+    /** 帶感測器資料的 tick：encoder（FL, FR, BL, BR；已套 mountSign、未套 Direction）、yaw（rad）。 */
+    static Protocol.Tick sensorTick(boolean buttonA, double[] enc, double[] vel, float yaw, float yawRate) {
+        long i = tickIndex++;
+        Protocol.GamepadBlock g = new Protocol.GamepadBlock(true, 0, 0, 0, 0, 0, 0, buttonA ? 1 : 0);
+        return new Protocol.Tick(i, i * 8_333_333L, g, Protocol.GamepadBlock.EMPTY, enc, vel, yaw, 0, 0, yawRate, 12.5f);
+    }
+
+    static String lastTelemetry(String key) {
+        List<String> t = telemetry();
+        if (t.isEmpty()) return "";
+        for (String line : t.get(t.size() - 1).split("\n")) if (line.startsWith(key + " : ")) return line.substring(key.length() + 3);
+        return "";
+    }
+
     static Protocol.Motors pump(int n, float leftY) {
         Protocol.Motors m = null;
         for (int i = 0; i < n; i++) m = runner.onTick(tick(leftY));
@@ -115,6 +129,7 @@ public class OpModeRunnerTest {
             OpModeRunnerTest::stopInterruptsSleep, OpModeRunnerTest::sleepUsesSimTime, OpModeRunnerTest::terminateIsNotError,
             OpModeRunnerTest::iterInitFailure, OpModeRunnerTest::linearDrivesMotors, OpModeRunnerTest::exceptionZeroesPower,
             OpModeRunnerTest::stopKillsBusyLoop, OpModeRunnerTest::ftcLibCommandOpMode, OpModeRunnerTest::telemetryText,
+            OpModeRunnerTest::encoders, OpModeRunnerTest::imuAndVoltage,
         }) {
             runner = new OpModeRunner((type, p) -> frames.add(new Protocol.Frame(type, p)), cp);
             resetCapture();
@@ -292,5 +307,47 @@ public class OpModeRunnerTest {
         pump(3, 0);
         List<String> t = telemetry();
         check("Telemetry：update() 送出整份文字", !t.isEmpty() && t.get(t.size() - 1).matches("loops : \\d+"));
+    }
+
+    static void encoders() {
+        runner.init(cls("SensorOpMode"));
+        boolean ok = waitState(1, 5000);
+        List<Protocol.ErrorMsg> errs = errors();
+        check("Sensors: INIT（IMU、RevHubOrientationOnRobot、VoltageSensor 都取得到）" + (errs.isEmpty() ? "" : " :: " + errs.get(0).message() + " :: " + errs.get(0).stackTrace().replace("\n", " | ")), ok && errs.isEmpty());
+        runner.start();
+        waitState(2, 3000);
+        // FL 正轉 1000 tick；FR 的 mountSign 已套用（-1），所以前進時原始值為負；Direction=REVERSE 讓 getCurrentPosition 變回正的
+        double[] enc = {1000, -800, 0, 0}, vel = {200, -150, 0, 0};
+        for (int i = 0; i < 3; i++) runner.onTick(sensorTick(false, enc, vel, 0f, 0f));
+        check("Encoder: FL 位置 = 1000、FR（REVERSE）= 800", lastTelemetry("pos").equals("1000,800"));
+        check("Encoder: 速度同符號規則", lastTelemetry("vel").equals("200.0,150.0"));
+        // 按 A → FL 先重置（重置模式下讀 0），之後從 0 起算
+        for (int i = 0; i < 2; i++) runner.onTick(sensorTick(true, enc, vel, 0f, 0f));
+        double[] enc2 = {1250, -800, 0, 0};
+        for (int i = 0; i < 3; i++) runner.onTick(sensorTick(false, enc2, vel, 0f, 0f));
+        check("Encoder_ResetZeroes: 重置後 FL 從 0 起算（250），FR 不受影響；實際 " + lastTelemetry("pos"), lastTelemetry("pos").equals("250,800"));
+        // MOTORS 帶出 runMode / zeroPower：FL 設 FLOAT 與 RUN_WITHOUT_ENCODER
+        Protocol.Motors m = runner.onTick(sensorTick(false, enc2, vel, 0f, 0f));
+        check("ZeroPowerBehavior: FL=FLOAT(1)、其他 BRAKE(0)", m.motors().get(0).zeroPower() == 1 && m.motors().get(1).zeroPower() == 0);
+        check("RunMode: FL = RUN_WITHOUT_ENCODER(0)", m.motors().get(0).runMode() == 0);
+    }
+
+    static void imuAndVoltage() {
+        runner.init(cls("SensorOpMode"));
+        waitState(1, 5000);
+        runner.start();
+        waitState(2, 3000);
+        float yaw = (float) Math.toRadians(90);
+        for (int i = 0; i < 3; i++) runner.onTick(sensorTick(false, new double[4], new double[4], yaw, 1f));
+        check("Imu: yaw 90°（逆時針為正）", lastTelemetry("yaw").equals("90.0"));
+        check("Imu: getRobotOrientation(ZYX) 第一個角 = yaw", lastTelemetry("yawZYX").equals("90.0"));
+        check("Imu: 角速度 1 rad/s = 57.3 °/s", lastTelemetry("rate").equals("57.3"));
+        check("Voltage: 12.5 V", lastTelemetry("volt").equals("12.50"));
+        for (int i = 0; i < 2; i++) runner.onTick(sensorTick(true, new double[4], new double[4], yaw, 0f));
+        for (int i = 0; i < 3; i++) runner.onTick(sensorTick(false, new double[4], new double[4], (float) Math.toRadians(100), 0f));
+        check("Imu_ResetYaw: 重置後以當下朝向為 0（100° → 10°）", lastTelemetry("yaw").equals("10.0"));
+        // yaw 超過 180° 要包回 [-180, 180]
+        for (int i = 0; i < 3; i++) runner.onTick(sensorTick(false, new double[4], new double[4], (float) Math.toRadians(300), 0f));
+        check("Imu: 超過 180° 包回（300° − 重置偏移 90° = 210° → -150°）", lastTelemetry("yaw").equals("-150.0"));
     }
 }

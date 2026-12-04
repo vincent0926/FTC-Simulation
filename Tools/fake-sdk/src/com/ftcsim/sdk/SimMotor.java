@@ -20,6 +20,9 @@ final class SimMotor {
     volatile boolean resetPending = false;
     // 來自最近一個 TICK（已套用 mountSign、尚未套用 Direction）。語意與測試在 Task 7。
     volatile double encoderTicks = 0, encoderVel = 0;
+    // STOP_AND_RESET_ENCODER 在 Java 端用偏移實作：Unity 的底盤編碼器維持累計（輪子外觀才不會跳動），
+    // 所以 MOTORS 的 resetEncoder 旗標對 Unity 只是資訊，Unity 不會把底盤編碼器歸零（protocol.md §4）。
+    private double encoderOffset = 0;
 
     SimMotor(int index, double ticksPerRev, double maxRpm) {
         this.index = index;
@@ -43,7 +46,7 @@ final class SimMotor {
             case "setMode": {
                 DcMotor.RunMode rm = (DcMotor.RunMode) a[0];
                 mode = rm;
-                if (rm == DcMotor.RunMode.STOP_AND_RESET_ENCODER) resetPending = true;
+                if (rm == DcMotor.RunMode.STOP_AND_RESET_ENCODER) { resetPending = true; encoderOffset = encoderTicks; }
                 return null;
             }
             case "getMode": return mode;
@@ -53,7 +56,10 @@ final class SimMotor {
             case "getPowerFloat": return zeroPower == DcMotor.ZeroPowerBehavior.FLOAT && power == 0;
             case "setTargetPosition": targetPosition = (Integer) a[0]; return null;
             case "getTargetPosition": return targetPosition;
-            case "getCurrentPosition": return (int) Math.round(encoderTicks * sign());
+            case "getCurrentPosition": {
+                if (mode == DcMotor.RunMode.STOP_AND_RESET_ENCODER) { encoderOffset = encoderTicks; return 0; }   // 與真硬體一樣：重置模式下讀數維持 0
+                return (int) Math.round((encoderTicks - encoderOffset) * sign());
+            }
             case "getMotorType": return type;
             case "setMotorType": {
                 MotorConfigurationType t = (MotorConfigurationType) a[0];

@@ -40,5 +40,27 @@ namespace FtcSim.Tests
             var p = MecanumKinematics.DrivePowers(1f, 0f, 0f);
             Assert.AreEqual((1f, 1f, 1f, 1f), p);
         }
+
+        // ---- 感測器對應（Task 7）----
+
+        [Test]
+        public void EncoderVelocity_OneRevPerSecond_IsTicksPerRev()
+        {
+            // 輪子 2π rad/s = 1 轉/秒 = 537.7 ticks/s；右側 mountSign = -1 → 負
+            Assert.AreEqual(537.7, RobotLink.EncoderVelTicksPerSec(2f * UnityEngine.Mathf.PI, 537.7, 1f, +1f), 0.01);
+            Assert.AreEqual(-537.7, RobotLink.EncoderVelTicksPerSec(2f * UnityEngine.Mathf.PI, 537.7, 1f, -1f), 0.01);
+            Assert.AreEqual(0.0, RobotLink.EncoderVelTicksPerSec(0f, 537.7, 1f, +1f));
+        }
+
+        [Test]
+        public void ZeroPowerBehavior_MapsToChassisBrake()
+        {
+            var m = new Protocol.MotorsMsg { Motors = new Protocol.MotorCmd[4] };
+            m.Motors[0].ZeroPower = 0;
+            Assert.IsTrue(RobotLink.BrakeFrom(m), "BRAKE(0) → Brake = true");
+            m.Motors[0].ZeroPower = 1;
+            Assert.IsFalse(RobotLink.BrakeFrom(m), "FLOAT(1) → Brake = false");
+            Assert.IsTrue(RobotLink.BrakeFrom(new Protocol.MotorsMsg()), "沒有馬達資料 → 維持 BRAKE");
+        }
     }
 }
