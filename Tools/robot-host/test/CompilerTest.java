@@ -9,6 +9,15 @@ import java.util.concurrent.TimeUnit;
 
 /** 用法：java -cp <test;classes> CompilerTest <classesDir> <sampleTeamCodeDir> <workDir> <lib>... （lib 名稱含 pedro 者視為 phase5） */
 public class CompilerTest {
+    static boolean awaitState(InputStream in, int want) throws Exception {
+        for (int i = 0; i < 200; i++) {
+            Frame f = Protocol.readFrame(in);
+            if (f == null) return false;
+            if (f.type() == Protocol.STATE && Protocol.decodeState(f.payload()) == want) return true;
+        }
+        return false;
+    }
+
     static int failed = 0;
     static void check(String name, boolean ok, String detail) {
         System.out.println((ok ? "PASS " : "FAIL ") + name + (ok ? "" : "  -> " + detail));
@@ -95,6 +104,36 @@ public class CompilerTest {
                         .anyMatch(m -> m.owner().equals("com/qualcomm/robotcore/hardware/LED") && m.reason().equals("notImplemented")), "" + cr5);
                     Protocol.readFrame(in);   // OPMODE_LIST
                 }
+
+                // 真的 Main 子程序跑生命週期：LIST → INIT → START → TICK → MOTORS → STOP
+                Protocol.writeFrame(out, Protocol.LIST_OPMODES, Protocol.encodeString(samples.resolve("good").toAbsolutePath().toString()));
+                Protocol.readFrame(in); Protocol.readFrame(in);   // COMPILE_RESULT、OPMODE_LIST
+                Protocol.writeFrame(out, Protocol.INIT, Protocol.encodeString("org.firstinspires.ftc.teamcode.sample.LinearMecanumTeleOp"));
+                check("E2E_Init_ReachesInited", awaitState(in, 1), "");
+                Protocol.writeFrame(out, Protocol.START, new byte[0]);
+                check("E2E_Start_ReachesRunning", awaitState(in, 2), "");
+                Protocol.Motors mm = null;
+                int telemetryFrames = 0;
+                for (long i = 0; i < 40 && mm == null; i++) {
+                    Protocol.GamepadBlock g = new Protocol.GamepadBlock(true, 0, -1f, 0, 0, 0, 0, 0);
+                    Protocol.writeFrame(out, Protocol.TICK, Protocol.encodeTick(new Protocol.Tick(i, i * 8_333_333L, g,
+                        Protocol.GamepadBlock.EMPTY, new double[4], new double[4], 0, 0, 0, 0, 12.5f)));
+                    for (Frame f; (f = Protocol.readFrame(in)) != null; ) {   // 每個 TICK 一定會回一個 MOTORS，中間可能夾 TELEMETRY
+                        if (f.type() == Protocol.TELEMETRY) telemetryFrames++;
+                        if (f.type() == Protocol.MOTORS) { Protocol.Motors m = Protocol.decodeMotors(f.payload()); if (m.motors().get(0).power() != 0) mm = m; break; }
+                    }
+                }
+                check("E2E_Tick_DrivesMotors", mm != null && mm.motors().get(0).power() == 1f && mm.motors().get(1).power() == -1f
+                    && mm.motors().get(2).power() == 1f && mm.motors().get(3).power() == -1f, String.valueOf(mm));
+                check("E2E_Tick_TelemetryArrives", telemetryFrames > 0, "" + telemetryFrames);
+                Protocol.writeFrame(out, Protocol.STOP, new byte[0]);
+                boolean stopped = false;
+                for (int i = 0; i < 200 && !stopped; i++) {
+                    Protocol.Frame f = Protocol.readFrame(in);
+                    if (f.type() == Protocol.STATE && Protocol.decodeState(f.payload()) == 3) stopped = true;
+                    else if (f.type() == Protocol.MOTORS) { /* 忽略 */ }
+                }
+                check("E2E_Stop_ReachesStopped", stopped, "");
 
                 Protocol.writeFrame(out, Protocol.SHUTDOWN, new byte[0]);
                 check("E2E_Shutdown_Exits", p.waitFor(5, TimeUnit.SECONDS), "still alive");

@@ -136,10 +136,12 @@
 
 **Interfaces:** `OpModeRunner.init/start/stop`；`init → init_loop → start → loop → stop`；`LinearOpMode` 另開執行緒，`waitForStart()`、`opModeIsActive()`、`isStopRequested()`、`sleep()` 依模擬時間
 
-- [ ] **Step 1:** 測試：`Lifecycle_OrderOfCalls`、`Stop_KillsBusyLoop`、`Stop_InterruptsSleep`、`Exception_StopsOpModeAndZeroesPower`、`FtcLibCommandOpMode_RunsAndStops`，預期 FAIL
-- [ ] **Step 2:** 實作；STOP 流程：設旗標 → 中斷 → 逾時（例如 1 s）後強制結束執行緒並重建 ClassLoader；預期 PASS
-- [ ] **Step 3:** 每次 INIT 用新的 `ClassLoader` 載入 TeamCode，避免 static 殘留
-- [ ] **Step 4: Commit** `feat: OpMode lifecycle with LinearOpMode threads`
+- [x] **Step 1:** 測試：`Lifecycle_OrderOfCalls`、`Stop_InterruptsSleep`、`Stop_KillsBusyLoop`、`Exception_StopsOpModeAndZeroesPower`、`FtcLibCommandOpMode_RunsAndStops` 等（`OpModeRunnerTest`，另有 `CompilerTest` 的真 Main 子程序端到端）
+- [x] **Step 2:** 實作。**與原計畫不同**：JDK 20 起 `Thread.stop()` 不能用，STOP 改為協作式（旗標＋interrupt），逾時 1 s 後**放棄**該執行緒（daemon，`ERROR kind=stuck`），不是強制結束；見 protocol.md §2.1
+- [x] **Step 3:** 每次 INIT 新建 `SimLoader`（child-first，只共用 `java.*` 與 `com.ftcsim.host.*`）；已知偏差：`OpMode.blackboard` 每次 INIT 清空（protocol.md §2.2）
+- [x] **Step 4: Commit** `feat: OpMode 生命週期…`
+
+**待辦（後續 Task 接）：** `RobotHostProcess.cs` 目前只傳 `--port`，要補 `--lib`（假 SDK 放最前面、FTCLib…）才能真的 INIT（Task 6/9）。Task 8：死迴圈情境與 300 s 記憶體檢查要用不同的 Java 程序（殭屍執行緒會空轉到程序結束）。
 
 ---
 

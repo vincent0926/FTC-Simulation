@@ -3,7 +3,8 @@ $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot; $tools = Split-Path $here
 & (Join-Path $here 'build.ps1') | Out-Null
 $ref = Join-Path $tools 'sdk-ref'; $fake = Join-Path $tools 'fake-sdk\out\fake-sdk.jar'
-if (-not (Test-Path $fake)) { & (Join-Path $tools 'fake-sdk\build.ps1') | Out-Null }
+# 假 SDK 內含 robot-host 的共用型別（SimClock、Session、Protocol…），每次都重建，避免拿到過期的 jar
+& (Join-Path $tools 'fake-sdk\build.ps1') | Out-Null
 $t = Join-Path $here 'out\test'; $fx = Join-Path $t 'fixtures'; $good = Join-Path $t 'good'
 New-Item -ItemType Directory -Force $fx, $good | Out-Null
 $realCp = (Get-ChildItem $ref -Filter *.jar | % { $_.FullName }) -join ';'

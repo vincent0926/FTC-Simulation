@@ -88,9 +88,9 @@ public final class SimSession implements Session {
     @Override public void abandon() {
         abandoned = true;
         finished = true;
-        SimClock.unbindOwner();
-        SimClock.poke();
         Thread t = thread;
+        SimClock.unbindOwner(t);
+        SimClock.poke();
         if (t != null) t.interrupt();
     }
 
@@ -151,7 +151,7 @@ public final class SimSession implements Session {
             if (!abandoned) {
                 finished = true;
                 if (events != null) events.state(terminal);
-                SimClock.unbindOwner();
+                SimClock.unbindOwner(Thread.currentThread());
                 SimClock.poke();
             }
         }

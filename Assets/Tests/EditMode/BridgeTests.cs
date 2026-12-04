@@ -193,6 +193,47 @@ namespace FtcSim.Tests
         }
 
         [Test]
+        public void Tick_InterleavedFramesBeforeMotors_StillMatches()
+        {
+            var (srv, java) = Connected(500);
+            using (srv) using (java)
+            {
+                var t = new Thread(() =>
+                {
+                    var tick = Protocol.DecodeTick(java.Read().Payload);
+                    var tel = Protocol.FrameBytes(Protocol.Telemetry, Protocol.EncodeString("y : 1"));
+                    var st = Protocol.FrameBytes(Protocol.State, Protocol.EncodeState(2));
+                    java.S.Write(tel, 0, tel.Length); java.S.Write(st, 0, st.Length);
+                    java.SendMotors(tick.TickIndex, 0.5f);
+                }) { IsBackground = true };
+                t.Start();
+                var m = srv.Tick(new Protocol.TickMsg { TickIndex = 7 });
+                Assert.IsFalse(srv.LastTickTimedOut);
+                Assert.AreEqual(0.5f, m.Motors[0].Power);
+                Assert.AreEqual(2, srv.Inbox.Count);   // TELEMETRY、STATE 進 Inbox，沒有被當成錯誤
+            }
+        }
+
+        [Test]
+        public void Tick_StaleMotorsAreIgnored_UsesCurrentTick()
+        {
+            var (srv, java) = Connected(500);
+            using (srv) using (java)
+            {
+                var t = new Thread(() =>
+                {
+                    var tick = Protocol.DecodeTick(java.Read().Payload);
+                    java.SendMotors(tick.TickIndex - 1, 0.1f);   // 上一個 tick 晚到的回應
+                    java.SendMotors(tick.TickIndex, 0.9f);
+                }) { IsBackground = true };
+                t.Start();
+                var m = srv.Tick(new Protocol.TickMsg { TickIndex = 10 });
+                Assert.AreEqual(10u, m.TickIndex);
+                Assert.AreEqual(0.9f, m.Motors[0].Power);
+            }
+        }
+
+        [Test]
         public void ResetSession_DiscardsOldMotors()
         {
             var (srv, java) = Connected(50);

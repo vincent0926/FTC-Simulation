@@ -33,8 +33,10 @@ public final class SimClock {
     /** 只有 owner 執行緒可以等待；其他（殭屍）執行緒一律 ZombieError。 */
     public static void bindOwner(Thread t) { synchronized (LOCK) { owner = t; LOCK.notifyAll(); } }
 
-    /** 沒有任何 OpMode：所有等待都視為殭屍。 */
-    public static void unbindOwner() { bindOwner(NOBODY); }
+    /** 沒有任何 OpMode：所有等待都視為殭屍。只有 owner 仍是 {@code expected} 時才解除（避免舊工作階段解掉新工作階段的綁定）。 */
+    public static void unbindOwner(Thread expected) {
+        synchronized (LOCK) { if (owner == expected) { owner = NOBODY; LOCK.notifyAll(); } }
+    }
 
     private static void checkOwner() {
         if (owner != null && owner != Thread.currentThread()) throw new ZombieError();
