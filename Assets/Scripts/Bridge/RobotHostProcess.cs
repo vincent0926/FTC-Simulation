@@ -37,9 +37,17 @@ namespace FtcSim.Bridge
             return null;
         }
 
-        public void Start(string javaExe, string classpath, int port, string mainClass = "com.ftcsim.host.Main")
+        public void Start(string javaExe, string classpath, int port, string mainClass = "com.ftcsim.host.Main") =>
+            Start(javaExe, classpath, port, null, null, mainClass);
+
+        /// <summary>libs：--lib 的 jar（假 SDK 放第一個）；work：編譯輸出資料夾。</summary>
+        public void Start(string javaExe, string classpath, int port, System.Collections.Generic.IEnumerable<string> libs, string work,
+            string mainClass = "com.ftcsim.host.Main")
         {
-            var psi = new ProcessStartInfo(javaExe, $"-cp \"{classpath}\" {mainClass} --port {port}")
+            var args = new StringBuilder($"-cp \"{classpath}\" {mainClass} --port {port}");
+            if (libs != null) foreach (var l in libs) args.Append(" --lib \"").Append(l).Append('"');
+            if (!string.IsNullOrEmpty(work)) args.Append(" --work \"").Append(work).Append('"');
+            var psi = new ProcessStartInfo(javaExe, args.ToString())
             {
                 UseShellExecute = false,
                 CreateNoWindow = true,
