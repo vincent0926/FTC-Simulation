@@ -14,6 +14,9 @@ New-Item -ItemType Directory -Force $classes | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'CopyClean 失敗' }
 
 $srcs = @(Get-ChildItem (Join-Path $here 'src') -Recurse -Filter *.java | ForEach-Object { $_.FullName })
+# 與 robot-host 共用的型別（執行時由 host 的 ClassLoader 提供唯一一份；這裡編進去只為了編譯與符號掃描）
+$shared = Join-Path (Join-Path $tools 'robot-host') 'src/com/ftcsim/host'
+$srcs += @('SimClock','Session','SessionEvents','Protocol' | ForEach-Object { Join-Path $shared "$_.java" })
 & javac -encoding UTF-8 -proc:none -nowarn -d $classes -cp $classes @srcs
 if ($LASTEXITCODE -ne 0) { throw 'javac 失敗' }
 

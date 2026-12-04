@@ -20,8 +20,19 @@ public final class Main {
     final List<Path> libs = new ArrayList<>();
     final Set<Path> phase5Libs = new HashSet<>();
     final Path work;
+    private OpModeRunner runner;
 
     Main(Bridge bridge, Path work) { this.bridge = bridge; this.work = work; }
+
+    /** INIT 時才建立：classpath＝假 SDK 與函式庫（--lib 順序）＋剛編好的 TeamCode classes。 */
+    private synchronized OpModeRunner runner() {
+        if (runner == null) {
+            List<Path> cp = new ArrayList<>(libs);
+            cp.add(classesDir());
+            runner = new OpModeRunner(this::send, cp);
+        }
+        return runner;
+    }
 
     public static void main(String[] args) throws IOException {
         int port = -1;
@@ -59,9 +70,16 @@ public final class Main {
     void handle(Protocol.Frame f) {
         try {
             switch (f.type()) {
-                case Protocol.SHUTDOWN -> bridge.close();
+                case Protocol.SHUTDOWN -> { if (runner != null) runner.shutdown(); bridge.close(); }
+                case Protocol.INIT -> runner().init(Protocol.decodeString(f.payload()));
+                case Protocol.START -> runner().start();
+                case Protocol.STOP -> runner().stop();
+                case Protocol.TICK -> {
+                    Protocol.Tick t = Protocol.decodeTick(f.payload());
+                    send(Protocol.MOTORS, Protocol.encodeMotors(runner().onTick(t)));
+                }
                 case Protocol.LIST_OPMODES -> listOpModes(Path.of(Protocol.decodeString(f.payload())));
-                default -> { /* INIT / START / STOP / TICK：Task 5 */ }
+                default -> { }
             }
         } catch (Throwable t) {
             sendError("internal", t);

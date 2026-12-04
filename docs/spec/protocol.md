@@ -16,8 +16,26 @@ Java 程序 = 模擬 Control Hub，載入假 FTC SDK 與隊上 TeamCode。Unity 
 
 - Unity 每個物理 tick（`fixedDeltaTime = 1/120 s`）送一個 `TICK`，帶 `simTimeNs`（int64，自 OpMode INIT 起算，每次 INIT 歸零）。
 - 假 SDK 的 `ElapsedTime`、`getRuntime()`、`sleep()` 全部讀最近一個 `TICK` 的 `simTimeNs`，**不用** `System.nanoTime()`。
-- OpMode 的 `loop()` 與 `LinearOpMode` 的 `opModeIsActive()` 輪詢，最多每個 tick 跑一輪：OpMode 執行緒在「讀取輸入的地方」（`gamepad` 讀取、感測器讀取、`telemetry.update()`、`sleep()`、`idle()`）等下一個 `TICK`。純計算死迴圈（不碰上述任何呼叫）不會被卡住，由 STOP 的逾時機制處理（Task 5）。
+- 每個 OpMode（`LinearOpMode` 與一般 `OpMode`）各有一條專屬執行緒，由 TICK 驅動；`Bridge` 的讀取執行緒從不執行 TeamCode。
+- OpMode 的 `loop()` 與 `LinearOpMode` 的 `opModeIsActive()` 輪詢，最多每個 tick 跑一輪：OpMode 執行緒在「停駐點」等下一個 `TICK`。停駐點只有：`waitForStart()`、`opModeIsActive()`、`idle()`、`sleep()`，以及一般 OpMode 的每輪 `init_loop()` / `loop()` 之間。`gamepad` 是 public 欄位、讀取攔截不到，**不是**停駐點；`telemetry.update()` 與感測器讀取也不等待。純計算死迴圈（不碰上述任何呼叫）不會被卡住，由 STOP 的逾時機制處理（§2.1）。
+- 每個 tick 的順序：解碼 `TICK` → 寫入 gamepad／編碼器 → `SimClock` 推進 → 等 OpMode 執行緒停駐（牆鐘上限 20 ms，小於 `tickTimeoutMs`）→ 快照馬達 → 送出 `MOTORS`。OpMode 沒在 20 ms 內停駐（例如在長時間純計算）就直接用當下的馬達快照。
 - Java 收到 `TICK` n 後，在送出對應 `MOTORS` 前不得再處理 `TICK` n+1 的資料；Unity 若在 `tickTimeoutMs`（預設 50 ms 牆鐘）內沒收到 `MOTORS`，沿用「功率歸零」並標記該 tick 逾時（測試 `Timeout_ZeroesPower`）。
+
+### 2.1 STOP 與殭屍執行緒
+
+JDK 20 起 `Thread.stop()` 已不能用，所以 STOP 是**協作式**的：
+
+1. 設 `isStopRequested()` 旗標並 `interrupt()` OpMode 執行緒。所有停駐點被中斷後照真 SDK 行為跳出（`sleep()` 丟 `InterruptedException`、`opModeIsActive()` 回傳 false）。一般 OpMode 的 `stop()` 在執行緒跳出後呼叫。
+2. 最多等 1 秒（`OpModeRunner.stopTimeoutMs`）。期間結束 → `STATE=STOPPED`。
+3. 逾時（典型：`while (true) { n++; }` 這類不碰任何停駐點的迴圈）→ 該執行緒被**放棄**（daemon），送 `ERROR kind=stuck` 後 `STATE=STOPPED`。被放棄的執行緒之後不能影響新的工作階段：`SimClock` 的等待只認目前的擁有者執行緒（其他一律丟 `SimClock.ZombieError`）、事件與馬達快照只看目前的 Session。**這條執行緒（及它引用的 ClassLoader）會一直佔著 CPU 與記憶體直到程序結束**；真 Control Hub 遇到這種情況也是重啟 App。需要時由 Unity 重啟 Java 程序。
+4. STOPPED／ERROR 之後，`MOTORS` 的功率一律為 0。
+
+正常結束（`runOpMode()` 返回、`terminateOpModeNow()`）→ `STOPPED`，不算錯誤。其他未捕捉的例外 → `ERROR kind=exception`＋stack trace，狀態 `ERROR`，馬達歸零。
+
+### 2.2 每次 INIT 全新載入
+
+每次 `INIT` 建立新的 `ClassLoader`，假 SDK、FTCLib 與 TeamCode 都在裡面（child-first）；只有 `java.*` 與 `com.ftcsim.host.*`（`SimClock`、`Session`、`Protocol` 等共用型別）委派給 host。所以 TeamCode 的 static 欄位與 FTCLib `CommandScheduler` 單例每次 INIT 都從零開始。
+**與真 SDK 的已知差異**：真 SDK 的 `OpMode.blackboard` 刻意跨 OpMode 保留（autonomous 把資料交給 TeleOp），這裡每次 INIT 都會清空。
 
 ## 3. 訊息
 
@@ -32,7 +50,7 @@ Java 程序 = 模擬 Control Hub，載入假 FTC SDK 與隊上 TeamCode。Unity 
 | 0x22 | `STOP` | U→J | — |
 | 0x23 | `SHUTDOWN` | U→J | Java 結束程序 |
 | 0x30 | `STATE` | J→U | `uint8 state`：0=IDLE、1=INITED、2=RUNNING、3=STOPPED、4=ERROR；有變化時才送 |
-| 0x31 | `ERROR` | J→U | `string kind`（`exception`／`scan`／`internal`）、`string message`、`string stackTrace` |
+| 0x31 | `ERROR` | J→U | `string kind`（`exception`／`scan`／`internal`／`stuck`）、`string message`、`string stackTrace` |
 | 0x32 | `TELEMETRY` | J→U | `string text`（整份 telemetry，每次 `update()` 才送；`\n` 分行） |
 | 0x40 | `TICK` | U→J | 見 §4 |
 | 0x41 | `MOTORS` | J→U | 見 §4 |
@@ -80,7 +98,7 @@ RUN_USING_ENCODER 的速度閉迴路（`setVelocity`）：Phase 2 在假 SDK 內
 | 2 | `backLeft` | `gobilda-5203-312` | 537.7 | +1 | 後左 |
 | 3 | `backRight` | `gobilda-5203-312` | 537.7 | −1 | 後右 |
 
-- `mountSign`：模擬真實機器人左右馬達鏡像安裝。**未反向（FORWARD）時，左側正功率讓車往前，右側正功率讓車往後**，所以右側馬達要 `setDirection(REVERSE)`（FTCLib 範例用 `setInverted(true)`）。
+- `mountSign`：模擬真實機器人左右馬達鏡像安裝。**未反向（FORWARD）時，左側正功率讓車往前，右側正功率讓車往後**，所以右側馬達要 `setDirection(REVERSE)`。FTCLib 的 `MecanumDrive` 預設 `rightSideInverted = true`，會自行把右側功率反號，因此用 `MecanumDrive` 時**不要**再對右側 `Motor.setInverted(true)`（反號兩次，四輪同向）；直接用 `Motor` 時才需要 `setInverted(true)`（它內部呼叫 `setDirection(REVERSE)`）。
   - `MecanumChassis.WheelPower[i] = power[i] * mountSign[i]`；`encoderTicks[i] = chassis.EncoderTicks[i] * mountSign[i]`。
   - **待驗證**：隊上 TeamCode 實際反向的是左側還是右側。若是左側，改表中的 `mountSign` 即可，協定不變。
 - `imu`：型號 REV 內建 IMU，`RevHubOrientationOnRobot` 的方向設定在 Phase 2 不影響輸出（朝向直接取車身）。`resetYaw()` 由 Java 端記錄偏移，不送回 Unity。

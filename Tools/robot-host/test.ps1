@@ -36,4 +36,9 @@ $libs = @($fake, $ftclib) + @($ejml) + @($teamlib) + @((Join-Path $ref 'pedro-co
 $mixed = Join-Path $here 'test\teamcode-mixed'
 & java "-DmixedDir=$mixed" -cp "$t;$cls" CompilerTest $cls (Join-Path $tools 'sample-teamcode') $work @libs
 $compilerExit = $LASTEXITCODE
-exit ([Math]::Max([Math]::Max($scanExit, $bridgeExit), $compilerExit))
+& javac -encoding UTF-8 -d $t -cp $cls (Join-Path $here 'test\OpModeRunnerTest.java')
+if ($LASTEXITCODE -ne 0) { throw 'OpModeRunnerTest compile failed' }
+$sample = Join-Path $tools 'sample-teamcode'
+& java -cp "$t;$cls" OpModeRunnerTest $fake $ftclib (Join-Path $here 'out\runner-work') (Join-Path $here 'test\opmodes') (Join-Path $sample 'good') (Join-Path $sample 'busy') (Join-Path $sample 'throws')
+$runnerExit = $LASTEXITCODE
+exit ([Math]::Max([Math]::Max([Math]::Max($scanExit, $bridgeExit), $compilerExit), $runnerExit))
