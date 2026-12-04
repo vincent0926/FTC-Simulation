@@ -16,6 +16,9 @@ namespace FtcSim
         public static InputRouter Router { get; private set; }
         public static bool Active { get; private set; }
         public static FtcGamepadState LastGamepad1;
+        /// <summary>隊上程式驅動（Driver Station 面板）。啟用時內建開車讓位，也不攔截手把的 back / start（隊上程式會用）。</summary>
+        public static FtcSim.Bridge.RobotLink Link { get; private set; }
+        public static bool ProgramMode => Link != null && Link.Enabled;
 
         static bool paused;
         public static bool Paused
@@ -43,7 +46,9 @@ namespace FtcSim
             ResetPieces();
             driverGo = new GameObject("TestModeDriver");
             driverGo.AddComponent<TestModeDriver>();
-            if (!Application.isBatchMode) driverGo.AddComponent<TestHud>();
+            Link = driverGo.AddComponent<FtcSim.Bridge.RobotLink>();
+            Link.Chassis = Robot; Link.Router = Router;
+            if (!Application.isBatchMode) { driverGo.AddComponent<TestHud>(); driverGo.AddComponent<DriverStationPanel>(); }
             var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
             if (rig != null) { rig.Target = RobotModel.transform; rig.Orbit = false; rig.DriverAlliance = RobotAlliance; }
             Paused = false;
@@ -52,6 +57,8 @@ namespace FtcSim
 
         public static void End()
         {
+            if (Link != null && Link.Enabled) Link.Disable();
+            Link = null;
             if (driverGo != null) Object.Destroy(driverGo);
             driverGo = null;
             if (RobotModel != null) { RobotModel.gameObject.SetActive(false); Object.Destroy(RobotModel.gameObject); }
@@ -103,15 +110,19 @@ namespace FtcSim
                 bool blocked = Paused || MenuSystem.Blocking;
                 var g1 = Router.Read(1);
                 LastGamepad1 = g1;
-                var p = blocked ? (0f, 0f, 0f, 0f) : MecanumKinematics.DrivePowers(-g1.left_stick_y, g1.left_stick_x, g1.right_stick_x);
-                Robot.WheelPower[0] = p.Item1; Robot.WheelPower[1] = p.Item2; Robot.WheelPower[2] = p.Item3; Robot.WheelPower[3] = p.Item4;
-                Robot.Brake = true;
+                bool program = ProgramMode;
+                if (!program)
+                {
+                    var p = blocked ? (0f, 0f, 0f, 0f) : MecanumKinematics.DrivePowers(-g1.left_stick_y, g1.left_stick_x, g1.right_stick_x);
+                    Robot.WheelPower[0] = p.Item1; Robot.WheelPower[1] = p.Item2; Robot.WheelPower[2] = p.Item3; Robot.WheelPower[3] = p.Item4;
+                    Robot.Brake = true;
+                }
 
-                bool back = g1.back;
+                bool back = g1.back && !program;   // 隊上程式模式：back / start 是給 OpMode 用的
                 var kb = Keyboard.current;
                 // 同一幀選單剛用 Esc 關掉時不要又打開
                 bool esc = kb != null && kb.escapeKey.wasPressedThisFrame && MenuSystem.LastCloseFrame != Time.frameCount;
-                bool pause = g1.guide || g1.start;
+                bool pause = !program && (g1.guide || g1.start);
                 if (!blocked)
                 {
                     if (back && !prevBack) ResetRobot();
