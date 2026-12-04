@@ -37,6 +37,8 @@ namespace FtcSim.Bridge
         volatile string startError;
         uint tickIndex;
         bool wasActive;
+        readonly double[] encBase = new double[4];   // 工作階段（INIT）起點的底盤編碼器／朝向：感測器一律「自 INIT 起算」，與真 hub 開機歸零一致
+        float yawBase;
 
         public void Send(byte type, byte[] payload) { if (srv != null && Status == HostStatus.Ready) srv.Send(type, payload); }
 
@@ -71,6 +73,14 @@ namespace FtcSim.Bridge
 
         /// <summary>ZeroPowerBehavior → 底盤 Brake。內建車四輪共用一個設定，取 FL；沒有馬達資料時維持 BRAKE（protocol.md §4）。</summary>
         public static bool BrakeFrom(Protocol.MotorsMsg m) => m.Motors.Length == 0 || m.Motors[0].ZeroPower == 0;
+
+        /// <summary>朝向相對於 INIT 起點，包回 [-π, π]。</summary>
+        public static float RelativeYaw(float heading, float baseHeading)
+        {
+            double d = (heading - baseHeading) % (2 * Math.PI);
+            if (d > Math.PI) d -= 2 * Math.PI; else if (d < -Math.PI) d += 2 * Math.PI;
+            return (float)d;
+        }
 
         void Fail(string why) { Status = HostStatus.Failed; StatusText = why; }
 
@@ -126,7 +136,12 @@ namespace FtcSim.Bridge
             }
             Drain();
             bool active = Model.SessionActive;
-            if (active && !wasActive) { tickIndex = 0; srv.ResetSession(); }   // 剛送出 INIT：tick 編號歸零
+            if (active && !wasActive)
+            {
+                tickIndex = 0; srv.ResetSession();
+                for (int i = 0; i < 4; i++) encBase[i] = Chassis.EncoderTicks[i];
+                yawBase = Chassis.HeadingRad;
+            }   // 剛送出 INIT：tick 編號歸零
             wasActive = active;
             if (!active)
             {
@@ -141,13 +156,13 @@ namespace FtcSim.Bridge
                 SimTimeNs = simNs,
                 Gamepad1 = GamepadMapper.ToBlock(Router != null ? Router.Read(1) : default),
                 Gamepad2 = GamepadMapper.ToBlock(Router != null ? Router.Read(2) : default),
-                Yaw = Chassis.HeadingRad,
+                Yaw = RelativeYaw(Chassis.HeadingRad, yawBase),
                 YawRate = Chassis.OmegaRad,
             };
             var spec = MotorCatalog.Get(Chassis.MotorId);
             for (int i = 0; i < 4; i++)
             {
-                tick.EncoderTicks[i] = Chassis.EncoderTicks[i] * MountSign.Value[i];   // Direction 由假 SDK 處理
+                tick.EncoderTicks[i] = (Chassis.EncoderTicks[i] - encBase[i]) * MountSign.Value[i];   // Direction 由假 SDK 處理
                 tick.EncoderVel[i] = EncoderVelTicksPerSec(Chassis.WheelOmega[i], spec.TicksPerRev, Chassis.GearRatio, MountSign.Value[i]);
             }
             tick.Battery = Chassis.BatteryVoltage;

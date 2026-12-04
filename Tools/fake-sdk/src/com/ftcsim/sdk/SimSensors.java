@@ -18,9 +18,20 @@ final class SimSensors {
     volatile double yaw, pitch, roll, yawRate, battery = 12.5;   // 最近一個 TICK
     private volatile double yawOffset = 0;
 
+    private volatile boolean bnoDegrees = false;   // BNO055IMU.Parameters.angleUnit（FTCLib RevIMU 預設 DEGREES）
+
     final IMU imu = Stub.proxy(IMU.class, (p, m, a) -> {
         switch (m.getName()) {
-            case "initialize": return true;
+            case "getAngularOrientation": {   // 舊版 BNO055IMU：Z-Y-X 內在角，第一個角 = heading
+                AngleUnit u = bnoDegrees ? AngleUnit.DEGREES : AngleUnit.RADIANS;
+                double y = wrap(yaw - yawOffset);
+                return new Orientation(AxesReference.INTRINSIC, AxesOrder.ZYX, u, (float) (bnoDegrees ? Math.toDegrees(y) : y), (float) (bnoDegrees ? Math.toDegrees(pitch) : pitch), (float) (bnoDegrees ? Math.toDegrees(roll) : roll), System.nanoTime());
+            }
+            case "close": return null;
+            case "initialize": {
+                if (a.length == 1 && a[0] instanceof com.qualcomm.hardware.bosch.BNO055IMU.Parameters bp) bnoDegrees = bp.angleUnit == com.qualcomm.hardware.bosch.BNO055IMU.AngleUnit.DEGREES;
+                return true;
+            }
             case "resetYaw": yawOffset = yaw; return null;
             case "getRobotYawPitchRollAngles": return new YawPitchRollAngles(AngleUnit.RADIANS, wrap(yaw - yawOffset), pitch, roll, System.nanoTime());
             case "getRobotOrientationAsQuaternion": {
@@ -45,7 +56,7 @@ final class SimSensors {
             case "getDeviceName": return "Sim IMU";
             default: return Stub.NOT_HANDLED;
         }
-    });
+    }, new Class<?>[]{IMU.class, com.qualcomm.hardware.bosch.BNO055IMU.class});
 
     final VoltageSensor voltage = Stub.proxy(VoltageSensor.class, (p, m, a) ->
         m.getName().equals("getVoltage") ? (Object) battery : m.getName().equals("getDeviceName") ? "Sim Control Hub" : Stub.NOT_HANDLED);

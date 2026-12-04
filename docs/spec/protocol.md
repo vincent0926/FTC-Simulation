@@ -64,9 +64,9 @@ JDK 20 起 `Thread.stop()` 已不能用，所以 STOP 是**協作式**的：
 | `tickIndex` | uint32 | 從 0 起，每次 INIT 歸零 |
 | `simTimeNs` | int64 | ns |
 | `gamepad1`, `gamepad2` | 各 `GamepadBlock` | 見下 |
-| `encoderTicks[4]` | double | FL, FR, BL, BR；**已套用 mountSign、尚未套用 Direction**（Direction 由假 SDK 處理） |
+| `encoderTicks[4]` | double | FL, FR, BL, BR；**自 INIT 起算**（Unity 在工作階段第一個 tick 記下底盤編碼器基準值再相減）、**已套用 mountSign、尚未套用 Direction**（Direction 由假 SDK 處理） |
 | `encoderVelTicksPerSec[4]` | double | 同上符號 |
-| `yawRad`, `pitchRad`, `rollRad` | float | 機器人座標，逆時針為正（rad） |
+| `yawRad`, `pitchRad`, `rollRad` | float | 機器人座標，逆時針為正（rad）。**yaw 自 INIT 起算**（與真 hub 開機歸零一致，不是場地絕對朝向），包回 [-π, π] |
 | `yawRateRadPerSec` | float | 逆時針為正 |
 | `batteryVolts` | float | 固定 12.5 |
 

@@ -10,8 +10,11 @@ final class Stub {
 
     interface Handler { Object handle(Object proxy, Method m, Object[] a) throws Throwable; }
 
+    static <T> T proxy(Class<T> iface, Handler h) { return proxy(iface, h, new Class<?>[]{iface}); }
+
+    /** 同一個代理實作多個介面（內建 IMU 同時是新版 IMU 與舊版 BNO055IMU）。 */
     @SuppressWarnings("unchecked")
-    static <T> T proxy(Class<T> iface, Handler h) {
+    static <T> T proxy(Class<T> iface, Handler h, Class<?>[] ifaces) {
         InvocationHandler ih = (p, m, a) -> {
             if (m.getDeclaringClass() == Object.class) {
                 return switch (m.getName()) {
@@ -23,7 +26,7 @@ final class Stub {
             Object r = h.handle(p, m, a == null ? new Object[0] : a);
             return r == NOT_HANDLED ? defaultValue(m.getReturnType()) : r;
         };
-        return (T) Proxy.newProxyInstance(iface.getClassLoader(), new Class<?>[]{iface}, ih);
+        return (T) Proxy.newProxyInstance(iface.getClassLoader(), ifaces, ih);
     }
 
     static final Object NOT_HANDLED = new Object();

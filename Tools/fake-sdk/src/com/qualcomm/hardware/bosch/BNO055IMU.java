@@ -2,8 +2,8 @@ package com.qualcomm.hardware.bosch;
 
 import org.firstinspires.ftc.robotcore.external.navigation.Orientation;
 
-/** 舊版 IMU 介面（FTCLib 的 RevIMU 引用）。只含 FTCLib 用到的成員；新版 IMU 在 Task 7。 */
-public interface BNO055IMU {
+/** 舊版 IMU 介面（FTCLib 的 RevIMU 引用）。只含 FTCLib 用到的成員；內建 IMU 的代理同時實作它與新版 IMU。 */
+public interface BNO055IMU extends com.qualcomm.robotcore.hardware.HardwareDevice {
     boolean initialize(Parameters parameters);
 
     Orientation getAngularOrientation();

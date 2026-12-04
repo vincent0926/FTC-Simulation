@@ -62,5 +62,14 @@ namespace FtcSim.Tests
             Assert.IsFalse(RobotLink.BrakeFrom(m), "FLOAT(1) → Brake = false");
             Assert.IsTrue(RobotLink.BrakeFrom(new Protocol.MotorsMsg()), "沒有馬達資料 → 維持 BRAKE");
         }
+
+        [Test]
+        public void RelativeYaw_IsFromInitHeading_AndWraps()
+        {
+            Assert.AreEqual(0f, RobotLink.RelativeYaw(UnityEngine.Mathf.PI, UnityEngine.Mathf.PI), 1e-5f);
+            Assert.AreEqual(0.5f, RobotLink.RelativeYaw(UnityEngine.Mathf.PI + 0.5f, UnityEngine.Mathf.PI), 1e-5f);
+            // 3.5 − (−3.0) = 6.5 rad → 包回 6.5 − 2π ≈ 0.2168
+            Assert.AreEqual(6.5f - 2f * UnityEngine.Mathf.PI, RobotLink.RelativeYaw(3.5f, -3.0f), 1e-4f);
+        }
     }
 }

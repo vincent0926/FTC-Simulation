@@ -67,6 +67,8 @@ final class SimMotor {
                 type.setAchieveableMaxRPMFraction(t.getAchieveableMaxRPMFraction());
                 return null;
             }
+            case "isBusy": return mode == DcMotor.RunMode.RUN_TO_POSITION && Math.abs(positionError()) > TARGET_TOLERANCE;
+            case "getTargetPositionTolerance": return TARGET_TOLERANCE;
             case "getPortNumber": return index;
             case "isMotorEnabled": return true;
             case "setVelocity": {
@@ -93,8 +95,25 @@ final class SimMotor {
         }
     }
 
-    /** 送給 Unity 的功率：Direction 已套用。 */
-    float outPower() { return (float) (power * sign()); }
+    static final int TARGET_TOLERANCE = 10;   // 與真 SDK 預設相同
+    private static final double RTP_KP = 0.01;  // RUN_TO_POSITION 的比例增益：差 100 ticks 以上全速
+
+    /** 目標位置 − 目前位置（皆為 Direction 套用後的馬達座標）。 */
+    private double positionError() { return targetPosition - (encoderTicks - encoderOffset) * sign(); }
+
+    /**
+     * 送給 Unity 的功率：Direction 已套用。RUN_TO_POSITION 時以比例控制走向目標位置，
+     * 功率上限為 |setPower| 的值（Phase 2 的簡化版；沒有真馬控的 PID 與加減速，protocol.md §4）。
+     */
+    float outPower() {
+        if (mode == DcMotor.RunMode.RUN_TO_POSITION) {
+            double err = positionError();
+            if (Math.abs(err) <= TARGET_TOLERANCE) return 0f;
+            double lim = Math.abs(power);
+            return (float) (Math.max(-lim, Math.min(lim, err * RTP_KP)) * sign());
+        }
+        return (float) (power * sign());
+    }
 
     int outRunMode() {
         return switch (mode.name()) {

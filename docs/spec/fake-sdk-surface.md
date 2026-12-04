@@ -158,8 +158,9 @@ org/firstinspires/ftc/robotcore/external/navigation/Orientation#thirdAngleF
 - `@TeleOp`、`@Autonomous`（`name`、`group`、`preselectTeleOp`）、`@Disabled`
 - `HardwareMap#get(Class,String)`、`HardwareMap#get(String)` 與各 `DeviceMapping`（`dcMotor`、`servo`、`voltageSensor`）
 - `DcMotor`/`DcMotorEx`：`setPower`、`getPower`、`setMode`、`getMode`、`setDirection`、`setZeroPowerBehavior`、`getCurrentPosition`、`setTargetPosition`、`getVelocity`
-- `IMU`、`RevHubOrientationOnRobot`、`YawPitchRollAngles`（Task 7）
-- `VoltageSensor#getVoltage`（Task 7）
+- `IMU`（新版）、`YawPitchRollAngles`、`AngularVelocity`、`Quaternion`（真 SDK 原樣複製）；`RevHubOrientationOnRobot`、`OpenGLMatrix`、`QuaternionBasedImuHelper` 為手寫精簡版——**方向設定（Logo／USB 朝向）不影響輸出**，朝向直接取車身
+- `VoltageSensor#getVoltage`：裝置名 `Control Hub`，電壓取自 TICK（預設 12.5 V）
+- 內建 IMU 以 `"imu"` 登記，同一個代理同時實作新版 `IMU` 與舊版 `BNO055IMU`
 - `Telemetry`：`addData`、`addLine`、`update`、`clear`、`setAutoClear`
 
 ## C. Pedro 3.0.2 / tuning 1.0.0 引用的外部符號（Task 3 實測，對 fake-sdk.jar 比對）
@@ -175,7 +176,7 @@ org/firstinspires/ftc/robotcore/external/navigation/Orientation#thirdAngleF
 ## D. 已知缺口與決定
 
 - `android.graphics.Color`、`android.os.Build*`、`android.util.Log`：提供最小替身（FTCLib 引用）
-- `BNO055IMU`（舊版 IMU）：FTCLib 引用，提供介面與 `Parameters`、`AngleUnit`；行為留待 Task 7 視使用情形決定
+- `BNO055IMU`（舊版 IMU）：FTCLib 引用，提供介面與 `Parameters`、`AngleUnit`；Task 7 已實作：與新版 IMU 共用同一個裝置（FTCLib `RevIMU` 走這條）；`getAngularOrientation()` 回傳 ZYX 內在角，第一個角 = heading，單位依 `Parameters.angleUnit`
 - `ColorSensor`、`DistanceSensor`、`MotorConfigurationType`：只提供型別（FTCLib 載入需要）；沒有對應內建硬體
 
 ## E. 假 SDK 的組成（Task 3 實作）
@@ -188,3 +189,10 @@ org/firstinspires/ftc/robotcore/external/navigation/Orientation#thirdAngleF
 ## F. 目前尚未實作（後續任務）
 
 `DcMotor`/`Servo`/`Telemetry` 的**實作類別**與 `IMU`（新版）、`VoltageSensor` 實作（Task 5、7）；`HardwareMap` 的裝置由模擬器依內建車硬體表 `put`。
+
+
+## Task 7 補充：馬達行為
+
+- `STOP_AND_RESET_ENCODER`：Java 端以偏移實作，重置模式下 `getCurrentPosition()` 讀 0。
+- `RUN_TO_POSITION`：簡化比例控制（差 100 ticks 以上全速，功率上限 = |setPower|，容許誤差 10 ticks），`isBusy()` 在誤差大於容許值時為 true。沒有真馬控的 PID 與加減速；需要精準位置控制的程式請用 Phase 5 的模型。
+- `setVelocity`：以功率近似（`v / 最大 ticks/s`），非閉迴路。

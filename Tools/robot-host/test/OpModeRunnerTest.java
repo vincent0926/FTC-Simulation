@@ -129,7 +129,7 @@ public class OpModeRunnerTest {
             OpModeRunnerTest::stopInterruptsSleep, OpModeRunnerTest::sleepUsesSimTime, OpModeRunnerTest::terminateIsNotError,
             OpModeRunnerTest::iterInitFailure, OpModeRunnerTest::linearDrivesMotors, OpModeRunnerTest::exceptionZeroesPower,
             OpModeRunnerTest::stopKillsBusyLoop, OpModeRunnerTest::ftcLibCommandOpMode, OpModeRunnerTest::telemetryText,
-            OpModeRunnerTest::encoders, OpModeRunnerTest::imuAndVoltage,
+            OpModeRunnerTest::encoders, OpModeRunnerTest::imuAndVoltage, OpModeRunnerTest::runToPositionAndBno,
         }) {
             runner = new OpModeRunner((type, p) -> frames.add(new Protocol.Frame(type, p)), cp);
             resetCapture();
@@ -349,5 +349,23 @@ public class OpModeRunnerTest {
         // yaw 超過 180° 要包回 [-180, 180]
         for (int i = 0; i < 3; i++) runner.onTick(sensorTick(false, new double[4], new double[4], (float) Math.toRadians(300), 0f));
         check("Imu: 超過 180° 包回（300° − 重置偏移 90° = 210° → -150°）", lastTelemetry("yaw").equals("-150.0"));
+    }
+
+    static void runToPositionAndBno() {
+        runner.init(cls("RttBnoOpMode"));
+        check("RttBno: INIT（BNO055IMU 取得到）" + (errors().isEmpty() ? "" : " :: " + errors().get(0).message()), waitState(1, 5000) && errors().isEmpty());
+        runner.start();
+        waitState(2, 3000);
+        float yaw = (float) Math.toRadians(30);
+        Protocol.Motors far = runner.onTick(sensorTick(false, new double[]{100, 0, 0, 0}, new double[4], yaw, 0f));
+        check("RUN_TO_POSITION: 距離遠 → 功率朝目標、上限 0.5；實際 " + far.motors().get(0).power(), far.motors().get(0).power() > 0.4f && far.motors().get(0).power() <= 0.5f);
+        runner.onTick(sensorTick(false, new double[]{100, 0, 0, 0}, new double[4], yaw, 0f));
+        check("RUN_TO_POSITION: isBusy = true", lastTelemetry("busy").equals("true"));
+        check("BNO055IMU: DEGREES 的 heading = 30", lastTelemetry("heading").equals("30.0"));
+        // 到達目標（容許 10 ticks）：功率 0、isBusy = false
+        Protocol.Motors near = runner.onTick(sensorTick(false, new double[]{495, 0, 0, 0}, new double[4], yaw, 0f));
+        runner.onTick(sensorTick(false, new double[]{495, 0, 0, 0}, new double[4], yaw, 0f));
+        check("RUN_TO_POSITION: 到達 → 功率 0", near.motors().get(0).power() == 0f);
+        check("RUN_TO_POSITION: 到達 → isBusy = false", lastTelemetry("busy").equals("false"));
     }
 }
