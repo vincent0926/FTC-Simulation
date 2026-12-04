@@ -196,7 +196,7 @@
 - `BuildTool` 建置後把 `commit`、`dirty` 寫進 `FTC-Sim_Data/StreamingAssets/build-info.json`；`ScenarioResult` 讓**所有**情境 JSON 都帶 `commit`、`dirty`。要交出去的結果必須先提交再建置再跑（`dirty=false`）。
 - 負面情境各自獨立的 exe 程序：`-opmodeneg-compile`（檔名＋行號）、`-opmodeneg-throw`、`-opmodeneg-stuck`（約 1 s 回報 stuck、輪子 0、**同一個 Java 程序**再跑 FTCLib 仍能前進 1.52 m）。`stuck` 的設計是狀態 Stopped＋錯誤訊息，不是 Error 狀態。
 - 「缺 API」情境**無法在 exe 觸發**：exe 的 classpath 只有假 SDK＋FTCLib，引用假 SDK 沒有的類別會變成編譯錯誤，不是 Missing。Missing 由 JVM `CompilerTest`（用真 SDK 編的 teamlib.jar 當 `--lib`）與 `DriverStationModelTests` 涵蓋。
-- `-opmodesoak <秒>`：FTCLib TeleOp 長跑，每約 30 s 取樣 Unity／Java 工作集；300 s 結果 Unity 增長 ≈ 0 MB、Java 暖機後持平、telemetry 全程跟上搖桿、逾時總計 1 次。判定：暖機後 Unity 增長 ≤ 50 MB、Java ≤ 100 MB、tick 逾時 ≤ 總 tick 數 1%。
+- `-opmodesoak <秒>`：FTCLib TeleOp 長跑，每約 30 s 取樣 Unity／Java 工作集；300 s 結果 Unity 增長 ≈ 0 MB、Java 暖機後持平、telemetry 全程跟上搖桿、逾時總計 1 次。判定：暖機後 Unity 增長 ≤ 50 MB、Java ≤ 100 MB、tick tick 逾時 ≤ 30 次（≈ 0.25 s 零功率）。
 - 發現：一次 90 s 的跑出現過連續 15 次 tick 逾時（約 0.3 s 停頓，原因未查明；300 s 的跑沒再出現）。
 - 發現並修正：PATH 上的 Oracle `javapath\java.exe` 只是轉呼叫的小程式（多一層子程序，工作集量到 9.7 MB 是它不是真 JVM）。`FindJava` 現在會改找 `Program Files\Java\jdk-*` 中版本最大的。
 

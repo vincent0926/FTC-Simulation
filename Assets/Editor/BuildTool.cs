@@ -67,12 +67,13 @@ public static class BuildTool
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None
         };
+        string commitAtStart = Git("rev-parse HEAD"), dirtyAtStart = Git("status --porcelain");   // 建置前取值：之後 Unity 自己改到的檔案不算
         var report = BuildPipeline.BuildPlayer(opts);
         Debug.Log("BUILD RESULT: " + report.summary.result + " errors=" + report.summary.totalErrors);
         bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
         if (ok)
         {
-            try { WriteBuildInfo(); }
+            try { WriteBuildInfo(commitAtStart, dirtyAtStart); }
             catch (System.Exception e) { Debug.LogError("BUILD INFO FAILED: " + e); ok = false; }
         }
         if (ok)
@@ -96,10 +97,11 @@ public static class BuildTool
         }
     }
 
-    static void WriteBuildInfo()
+    static void WriteBuildInfo(string commit, string dirtyFiles)
     {
-        string commit = Git("rev-parse HEAD");
-        bool dirty = Git("status --porcelain").Length > 0;
+        bool dirty = dirtyFiles.Length > 0;
+        if (dirty) Debug.Log("BUILD DIRTY FILES:
+" + dirtyFiles);
         string dir = Path.Combine(OutDir, "FTC-Sim_Data", "StreamingAssets");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "build-info.json"), "{ \"commit\": \"" + commit + "\", \"dirty\": " + (dirty ? "true" : "false") + " }");

@@ -276,7 +276,7 @@ namespace FtcSim
             {
                 if (firstUnity >= 0 && lastUnity - firstUnity > 50f) failure = $"Unity 記憶體暖機後增長 {lastUnity - firstUnity:0} MB（上限 50）";
                 else if (firstJava >= 0 && lastJava - firstJava > 100f) failure = $"Java 記憶體暖機後增長 {lastJava - firstJava:0} MB（上限 100）";
-                else if (link.TimeoutCount - lastTimeouts > Mathf.Max(5f, soakSeconds * 120f * 0.01f)) failure = $"soak 期間 tick 逾時 {link.TimeoutCount - lastTimeouts} 次（上限 = 總 tick 數的 1%）";
+                else if (link.TimeoutCount - lastTimeouts > 30) failure = $"soak 期間 tick 逾時 {link.TimeoutCount - lastTimeouts} 次（上限 30 ≈ 累計 0.25 s 的零功率）";
             }
             m.Stop();
             yield return Until(() => m.State == DsState.Stopped || m.State == DsState.Error, 10f, "STOP");
