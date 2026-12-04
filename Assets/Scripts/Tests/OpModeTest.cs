@@ -40,6 +40,17 @@ namespace FtcSim
             }
         }
 
+        // 視窗模式才截圖（需要 GPU）：給人看面板版面、中文字型、是否與 HUD 疊在一起
+        IEnumerator Shot(string name)
+        {
+            if (Application.isBatchMode) yield break;
+            yield return new WaitForEndOfFrame();
+            string dir = System.IO.Path.Combine(System.IO.Directory.GetParent(Application.dataPath).FullName, "TestResults");
+            System.IO.Directory.CreateDirectory(dir);
+            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(dir, "opmodetest-" + name + ".png"));
+            yield return null; yield return null;
+        }
+
         IEnumerator Start()
         {
             var data = new Dictionary<string, object>();
@@ -65,6 +76,7 @@ namespace FtcSim
                 if (failure == null && m.State != DsState.Ready) failure = "編譯失敗：" + m.CompileText;
                 if (failure != null) goto done;
                 data["opModes"] = m.OpModes.Count;
+                yield return Shot("1-ready");
                 if (m.OpModes.Find(o => o.ClassName == FtcLib) == null) { failure = "OpMode 清單沒有 FTCLib 範例"; goto done; }
 
                 m.Select(FtcLib);
@@ -99,6 +111,7 @@ namespace FtcSim
                 else if (string.IsNullOrEmpty(m.Telemetry)) failure = "沒有收到 Telemetry";
                 if (failure != null) goto done;
 
+                yield return Shot("2-running");
                 m.Stop();
                 yield return Until(() => m.State == DsState.Stopped, 10f, "STOP", why);
                 if (failure != null) goto done;
@@ -106,6 +119,7 @@ namespace FtcSim
                 yield return Wait(1.0f);
                 float vAfter = new Vector2(car.Velocity.x, car.Velocity.z).magnitude;
                 data["speedAfterStop"] = vAfter;
+                yield return Shot("3-stopped");
                 if (vAfter > 0.1f) failure = $"STOP 後車沒有停下：{vAfter:0.00} m/s";
             }
             finally
@@ -122,6 +136,7 @@ namespace FtcSim
             }
             if (failure == null) ScenarioResult.Pass(Name, data);
             else ScenarioResult.Fail(Name, failure, data);
+            if (!Application.isBatchMode) Application.Quit(failure == null ? 0 : 1);   // ScenarioResult 只在 batchmode 才結束程式
         }
 
         static string GitHead(string root)

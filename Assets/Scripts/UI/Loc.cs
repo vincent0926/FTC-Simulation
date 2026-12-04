@@ -48,6 +48,7 @@ namespace FtcSim
             { "hud.camera",     "視角" },
             { "hud.physwarn",   "physics.json 警告(使用預設值):" },
             { "hud.help",       "左搖桿 / WASD 移動    右搖桿 / ←→ 旋轉    back / Backspace 重置機器人    Esc / start 暫停    V 切換視角" },
+            { "hud.help.program", "隊上程式模式：手把交給 OpMode    Esc 暫停    V 切換視角    (用右側 Driver Station 面板操作)" },
             { "cam.chase",      "跟隨" },
             { "cam.driver",     "駕駛站" },
             { "cam.top",        "正上方" },

@@ -46,7 +46,7 @@ namespace FtcSim.Bridge
             if (Enabled) return;
             Model = new DriverStationModel(this) { TeamCodeDir = PlayerPrefs.GetString("teamcode", "") };
             var java = RobotHostProcess.FindJava();
-            if (java == null) { Fail("找不到 JDK：請安裝 JDK 17 以上並設定 JAVA_HOME（需要完整 JDK，不是只有 JRE）"); return; }
+            if (java == null) { Fail("找不到 JDK：請安裝 JDK 24 以上（要完整 JDK，不是只有 JRE）並設定 JAVA_HOME"); return; }
             paths = HostPaths.ForProjectRoot(HostPaths.FindRoot(Path.GetFullPath(Path.Combine(Application.dataPath, ".."))));
             if (!paths.Available) { Fail(paths.Error); return; }
             if (string.IsNullOrWhiteSpace(Model.TeamCodeDir)) Model.TeamCodeDir = paths.SampleTeamCode;

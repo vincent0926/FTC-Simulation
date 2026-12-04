@@ -73,7 +73,7 @@ namespace FtcSim
             GUILayout.EndArea();
 
             float w = Screen.width / scale;
-            GUI.Label(new Rect(20f, 1080f - 36f, w - 40f, 30f), Loc.T("hud.help"), small);
+            GUI.Label(new Rect(20f, 1080f - 36f, w - 40f, 30f), Loc.T(TestModeSession.ProgramMode ? "hud.help.program" : "hud.help"), small);
         }
     }
 }

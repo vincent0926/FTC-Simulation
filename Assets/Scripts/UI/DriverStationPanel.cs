@@ -13,7 +13,7 @@ namespace FtcSim
         const float W = 560f;
         GUIStyle box, text, dim, small, warn, err, btn, btnOn, header;
         Vector2 opScroll, logScroll, telScroll;
-        bool expanded;
+        bool expanded, wasEnabled;
 
         void EnsureStyles()
         {
@@ -66,12 +66,19 @@ namespace FtcSim
             return r && enabled;
         }
 
+        static string Messages(DriverStationModel m, RobotLink link) =>
+            (m.State == DsState.CompileFailed || (m.LastCompile != null && m.LastCompile.Missing.Count > 0) ? m.CompileText + "\n" : "")
+            + (string.IsNullOrEmpty(m.ErrorText) ? "" : m.ErrorText + "\n")
+            + (m.State == DsState.Disconnected && !string.IsNullOrEmpty(link.HostLog) ? "--- Java 輸出 ---\n" + link.HostLog : "");
+
         void OnGUI()
         {
             if (MenuSystem.Blocking) return;
             var link = TestModeSession.Link;
             if (link == null) return;
             EnsureStyles();
+            if (link.Enabled && !wasEnabled) expanded = true;   // 被外部（情境測試、之後的快捷）啟用時自動展開
+            wasEnabled = link.Enabled;
             float scale = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             float sw = Screen.width / scale;
@@ -88,7 +95,9 @@ namespace FtcSim
             }
 
             var m = link.Model;
-            GUILayout.BeginArea(new Rect(sw - W - 20f, 20f, W, 1040f), box);
+            string msgs = m == null ? "" : Messages(m, link);
+            float areaH = m == null ? 100f : (link.Status == RobotLink.HostStatus.Ready ? 520f : link.Status == RobotLink.HostStatus.Failed ? 330f : 160f) + (msgs.Length > 0 ? 250f : 0f);
+            GUILayout.BeginArea(new Rect(sw - W - 20f, 20f, W, areaH), box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("Driver Station", header);
             GUILayout.FlexibleSpace();
@@ -156,9 +165,6 @@ namespace FtcSim
                 GUILayout.EndScrollView();
             }
 
-            string msgs = (m.State == DsState.CompileFailed || (m.LastCompile != null && m.LastCompile.Missing.Count > 0) ? m.CompileText + "\n" : "")
-                        + (string.IsNullOrEmpty(m.ErrorText) ? "" : m.ErrorText + "\n")
-                        + (m.State == DsState.Disconnected && !string.IsNullOrEmpty(link.HostLog) ? "--- Java 輸出 ---\n" + link.HostLog : "");
             if (msgs.Length > 0)
             {
                 GUILayout.Space(6f);

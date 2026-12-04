@@ -161,7 +161,7 @@
 
 **實際範圍比原計畫大（advisor 建議）：** 加入 Unity 端驅動層 `RobotLink`（持有 Java 程序、每 tick 送 TICK、MOTORS 寫進底盤，排在 `MecanumChassis` 之前）、`HostPaths`（啟動參數 `--lib`／`--work`）、`GamepadMapper`、`MountSign`；「隊上程式模式」啟用時內建開車讓位，且不攔截手把 back / start。真 Java 整合測試 `RobotHostIntegrationTests`（Linear、FTCLib、編譯錯誤、例外）與 `-opmodetest`（建置後的 exe 內端到端，車往 +x 前進）提前到這裡做。
 
-**已知未做：** 編碼器只送 `EncoderTicks`（已套 mountSign）、`EncoderVel`／IMU 的 pitch／roll／電壓仍是預設（Task 7）；`HostPaths` 目前往上找 `Tools/robot-host`，打包路徑留給 Task 9；Java 版本檢查（隊員的 JAVA_HOME 若是 JDK 17/21 會因 class 版本不符而啟動失敗，面板會顯示 Java 輸出）留給 Task 9 決定是否附帶 JDK。
+**已知未做：** 編碼器只送 `EncoderTicks`（已套 mountSign）、`EncoderVel`／IMU 的 pitch／roll／電壓仍是預設（Task 7）；`HostPaths` 目前往上找 `Tools/robot-host`，打包路徑留給 Task 9；最低 Java 版本：host 與假 SDK 以 `--release 24` 編譯（`java.lang.classfile` 自 JDK 24 正式），所以需要 JDK 24 以上的**完整 JDK**（執行時要 javac）；只在 JDK 26 實測過，24/25 未實測。版本太舊時面板會顯示明確提示。是否附帶 JDK 留給 Task 9。
 
 ---
 
