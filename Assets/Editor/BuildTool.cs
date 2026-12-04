@@ -100,8 +100,7 @@ public static class BuildTool
     static void WriteBuildInfo(string commit, string dirtyFiles)
     {
         bool dirty = dirtyFiles.Length > 0;
-        if (dirty) Debug.Log("BUILD DIRTY FILES:
-" + dirtyFiles);
+        if (dirty) Debug.Log("BUILD DIRTY FILES: " + dirtyFiles.Replace("\n", " | "));
         string dir = Path.Combine(OutDir, "FTC-Sim_Data", "StreamingAssets");
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "build-info.json"), "{ \"commit\": \"" + commit + "\", \"dirty\": " + (dirty ? "true" : "false") + " }");
