@@ -72,10 +72,38 @@ public static class BuildTool
         bool ok = report.summary.result == UnityEditor.Build.Reporting.BuildResult.Succeeded;
         if (ok)
         {
+            try { WriteBuildInfo(); }
+            catch (System.Exception e) { Debug.LogError("BUILD INFO FAILED: " + e); ok = false; }
+        }
+        if (ok)
+        {
             try { MakeZip(); }
             catch (System.Exception e) { Debug.LogError("ZIP FAILED: " + e); ok = false; }
         }
         EditorApplication.Exit(ok ? 0 : 1);
+    }
+
+    // 把這次建置對應的 commit 寫進輸出資料夾（不寫進 Assets，免得弄髒工作樹）；情境結果 JSON 會帶上它
+    static string Git(string args)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("git", args) { RedirectStandardOutput = true, UseShellExecute = false, CreateNoWindow = true };
+        using (var p = System.Diagnostics.Process.Start(psi))
+        {
+            string o = p.StandardOutput.ReadToEnd();
+            p.WaitForExit();
+            if (p.ExitCode != 0) throw new System.Exception("git " + args + " 失敗");
+            return o.Trim();
+        }
+    }
+
+    static void WriteBuildInfo()
+    {
+        string commit = Git("rev-parse HEAD");
+        bool dirty = Git("status --porcelain").Length > 0;
+        string dir = Path.Combine(OutDir, "FTC-Sim_Data", "StreamingAssets");
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "build-info.json"), "{ \"commit\": \"" + commit + "\", \"dirty\": " + (dirty ? "true" : "false") + " }");
+        Debug.Log("BUILD INFO: " + commit + (dirty ? " (dirty)" : ""));
     }
 
     // 不打包的東西:情境測試結果、Unity 的除錯備份資料夾、log

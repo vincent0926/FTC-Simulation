@@ -48,6 +48,10 @@ $scenarios = @(
     @{ n = "hivetest";  a = @() },
     @{ n = "drivetest"; a = @() },
     @{ n = "opmodetest"; a = @() },
+    @{ n = "opmodeneg-compile"; a = @() },
+    @{ n = "opmodeneg-throw"; a = @() },
+    @{ n = "opmodeneg-stuck"; a = @() },
+    @{ n = "opmodesoak"; a = @("$SoakSeconds") },
     @{ n = "soaktest";  a = @("$SoakSeconds") }
 )
 foreach ($s in $scenarios) {

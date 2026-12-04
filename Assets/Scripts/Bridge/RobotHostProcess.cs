@@ -15,6 +15,27 @@ namespace FtcSim.Bridge
         public int Id => process?.Id ?? -1;
 
         /// <summary>找 java.exe：JAVA_HOME → PATH。找不到回傳 null（畫面應顯示「找不到 JDK」）。</summary>
+        // C:\Program Files\Java\jdk-*：取版本號最大的（字串排序夠用，jdk-8… jdk-26 之間差異由使用者的 JAVA_HOME 覆寫）
+        static string FindInstalledJdk()
+        {
+            try
+            {
+                var root = Path.Combine(Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files", "Java");
+                if (!Directory.Exists(root)) return null;
+                string best = null; int bestVer = -1;
+                foreach (var d in Directory.GetDirectories(root, "jdk-*"))
+                {
+                    var name = Path.GetFileName(d).Substring(4);
+                    int dot = name.IndexOfAny(new[] { '.', '-', '+' });
+                    if (!int.TryParse(dot > 0 ? name.Substring(0, dot) : name, out var ver)) continue;
+                    var exe = Path.Combine(d, "bin", "java.exe");
+                    if (File.Exists(exe) && ver > bestVer) { best = exe; bestVer = ver; }
+                }
+                return best;
+            }
+            catch (Exception) { return null; }
+        }
+
         public static string FindJava()
         {
             var home = Environment.GetEnvironmentVariable("JAVA_HOME");
@@ -30,7 +51,14 @@ namespace FtcSim.Bridge
                 try
                 {
                     var p = Path.Combine(dir.Trim('"'), "java.exe");
-                    if (File.Exists(p)) return p;
+                    if (!File.Exists(p)) continue;
+                    // Oracle 的 javapath 只是轉呼叫的小程式（會多一層子程序，連記憶體量測、程序樹都不準）：改找它指向的真 JDK
+                    if (p.IndexOf("Common Files", StringComparison.OrdinalIgnoreCase) >= 0 && p.IndexOf("javapath", StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        var real = FindInstalledJdk();
+                        if (real != null) return real;
+                    }
+                    return p;
                 }
                 catch (ArgumentException) { }
             }
