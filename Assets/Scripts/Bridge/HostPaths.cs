@@ -17,6 +17,20 @@ namespace FtcSim.Bridge
         /// <summary>--lib 順序：假 SDK 必須放第一個。</summary>
         public List<string> Libs => new List<string> { FakeSdkJar, FtcLibJar };
 
+        /// <summary>
+        /// 從 start 往上最多 5 層找含 Tools/robot-host 的資料夾（編輯器：Assets/.. ；建置的 exe：Build/FTC-Sim/.. 再往上）。
+        /// 環境變數 FTCSIM_ROOT 優先。找不到回傳 start（之後 ForProjectRoot 會給出明確錯誤）。
+        /// </summary>
+        public static string FindRoot(string start)
+        {
+            var env = System.Environment.GetEnvironmentVariable("FTCSIM_ROOT");
+            if (!string.IsNullOrEmpty(env) && Directory.Exists(Path.Combine(env, "Tools", "robot-host"))) return env;
+            var d = new DirectoryInfo(start);
+            for (int i = 0; i < 5 && d != null; i++, d = d.Parent)
+                if (Directory.Exists(Path.Combine(d.FullName, "Tools", "robot-host"))) return d.FullName;
+            return start;
+        }
+
         public static HostPaths ForProjectRoot(string root, string workDir = null)
         {
             var p = new HostPaths

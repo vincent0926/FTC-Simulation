@@ -1,4 +1,4 @@
-# Runs EditMode tests, builds the player, then every scenario test in the built exe.
+﻿# Runs EditMode tests, builds the player, then every scenario test in the built exe.
 # Exit code 0 only if everything passes.
 #   powershell -ExecutionPolicy Bypass -File Tools\run-all-tests.ps1 [-SkipBuild] [-SoakSeconds 300]
 param(
@@ -47,6 +47,7 @@ $scenarios = @(
     @{ n = "balltest";  a = @() },
     @{ n = "hivetest";  a = @() },
     @{ n = "drivetest"; a = @() },
+    @{ n = "opmodetest"; a = @() },
     @{ n = "soaktest";  a = @("$SoakSeconds") }
 )
 foreach ($s in $scenarios) {

@@ -154,10 +154,14 @@
 
 **Interfaces:** OpMode 清單（依 `group` 分類）→ INIT → START → STOP；Autonomous 30 s 計時器選項；`preselectTeleOp`；Telemetry 顯示區；編譯錯誤、掃描缺 API、例外 stack trace 顯示區；gamepad1/2 來源選擇（**預設 gamepad2 = 同 gamepad1**）
 
-- [ ] **Step 1:** 面板狀態機測試（IDLE → INITED → RUNNING → STOPPED、錯誤狀態），預期 FAIL
-- [ ] **Step 2:** 實作狀態機與 UI；預期 PASS
-- [ ] **Step 3:** 手把來源選擇接上 `InputRouter.Gamepad2Source`
-- [ ] **Step 4: Commit** `feat: Driver Station panel`
+- [x] **Step 1:** 面板狀態機測試（`DriverStationModelTests`，14 項）
+- [x] **Step 2:** 實作狀態機（`DriverStationModel`）與 IMGUI 面板（`DriverStationPanel`，只用滑鼠，避免 TeleOp 按 A / Enter 誤觸）
+- [x] **Step 3:** gamepad2 沿用 `SettingsStore` 既有設定（預設同 gamepad1），面板上顯示目前來源
+- [x] **Step 4: Commit**
+
+**實際範圍比原計畫大（advisor 建議）：** 加入 Unity 端驅動層 `RobotLink`（持有 Java 程序、每 tick 送 TICK、MOTORS 寫進底盤，排在 `MecanumChassis` 之前）、`HostPaths`（啟動參數 `--lib`／`--work`）、`GamepadMapper`、`MountSign`；「隊上程式模式」啟用時內建開車讓位，且不攔截手把 back / start。真 Java 整合測試 `RobotHostIntegrationTests`（Linear、FTCLib、編譯錯誤、例外）與 `-opmodetest`（建置後的 exe 內端到端，車往 +x 前進）提前到這裡做。
+
+**已知未做：** 編碼器只送 `EncoderTicks`（已套 mountSign）、`EncoderVel`／IMU 的 pitch／roll／電壓仍是預設（Task 7）；`HostPaths` 目前往上找 `Tools/robot-host`，打包路徑留給 Task 9；Java 版本檢查（隊員的 JAVA_HOME 若是 JDK 17/21 會因 class 版本不符而啟動失敗，面板會顯示 Java 輸出）留給 Task 9 決定是否附帶 JDK。
 
 ---
 

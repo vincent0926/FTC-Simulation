@@ -23,6 +23,7 @@ namespace FtcSim.Bridge
         public string HostLog => host != null ? host.Log : "";
         public bool TickTimedOut { get; private set; }
         public int TimeoutCount => srv != null ? srv.TimeoutCount : 0;
+        public int JavaPid => host != null ? host.Id : -1;
         public bool Enabled => Status != HostStatus.Off;
 
         public MecanumChassis Chassis;
@@ -31,6 +32,7 @@ namespace FtcSim.Bridge
         BridgeServer srv;
         RobotHostProcess host;
         HostPaths paths;
+        public HostPaths Paths => paths;
         volatile int startResult;   // 0 進行中、1 成功、2 失敗
         volatile string startError;
         uint tickIndex;
@@ -45,7 +47,7 @@ namespace FtcSim.Bridge
             Model = new DriverStationModel(this) { TeamCodeDir = PlayerPrefs.GetString("teamcode", "") };
             var java = RobotHostProcess.FindJava();
             if (java == null) { Fail("找不到 JDK：請安裝 JDK 17 以上並設定 JAVA_HOME（需要完整 JDK，不是只有 JRE）"); return; }
-            paths = HostPaths.ForProjectRoot(Path.GetFullPath(Path.Combine(Application.dataPath, "..")));
+            paths = HostPaths.ForProjectRoot(HostPaths.FindRoot(Path.GetFullPath(Path.Combine(Application.dataPath, ".."))));
             if (!paths.Available) { Fail(paths.Error); return; }
             if (string.IsNullOrWhiteSpace(Model.TeamCodeDir)) Model.TeamCodeDir = paths.SampleTeamCode;
 
