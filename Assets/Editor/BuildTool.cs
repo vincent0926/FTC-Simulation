@@ -117,7 +117,7 @@ public static class BuildTool
     {
         string host = Path.Combine(OutDir, FtcSim.Bridge.HostPaths.PackagedDir);
         if (Directory.Exists(host)) Directory.Delete(host, true);
-        string classes = "Tools/robot-host/out/classes", sdk = "Tools/fake-sdk/out/fake-sdk.jar", good = "Tools/sample-teamcode/good";
+        string classes = "Tools/robot-host/out/classes", sdk = "Tools/fake-sdk/out/fake-sdk.jar", samples = "Tools/sample-teamcode";
         if (!Directory.Exists(classes)) throw new DirectoryNotFoundException("先執行 Tools/robot-host/build.ps1: " + classes);
         if (!File.Exists(sdk)) throw new FileNotFoundException("先執行 Tools/fake-sdk/build.ps1", sdk);
         CopyDir(classes, Path.Combine(host, "classes"));
@@ -131,7 +131,7 @@ public static class BuildTool
             if (!File.Exists(src)) throw new FileNotFoundException("先執行 Tools/extract-sdk.ps1", src);
             File.Copy(src, Path.Combine(libs, j));
         }
-        CopyDir(good, Path.Combine(host, "sample-teamcode", "good"));
+        CopyDir(samples, Path.Combine(host, "sample-teamcode"));   // 含情境測試夾具（28 KB），好讓 zip 版也能跑完整測試
         Debug.Log("HOST COPIED: " + host);
     }
 
