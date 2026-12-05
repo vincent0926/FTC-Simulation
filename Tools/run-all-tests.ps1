@@ -70,13 +70,13 @@ foreach ($s in $scenarios) {
 # 4. 發行版驗證：把 zip 解壓到專案外，不設 FTCSIM_ROOT，確認真的只靠 host/ 就能跑
 if ($built) {
     $zip = Get-ChildItem (Join-Path $Root "Build") -Filter "FTC-Sim-win64-v*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
-    $x = Join-Path $env:TEMP "ftcsim-zip-check"
-    Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue
-    Expand-Archive $zip.FullName $x
-    $px = Join-Path $x "FTC-Sim\FTC-Sim.exe"
+    $zdir = Join-Path $env:TEMP "ftcsim-zip-check"
+    Remove-Item $zdir -Recurse -Force -ErrorAction SilentlyContinue
+    Expand-Archive $zip.FullName $zdir
+    $px = Join-Path $zdir "FTC-Sim\FTC-Sim.exe"
     Remove-Item Env:FTCSIM_ROOT -ErrorAction SilentlyContinue
     $okZ = Invoke-Step "zip-opmodetest" $px @("-batchmode", "-nographics", "-opmodetest", "-logFile", "`"$Out\zip-opmodetest.log`"")
-    $js = Join-Path $x "FTC-Sim\TestResults\opmodetest.json"
+    $js = Join-Path $zdir "FTC-Sim\TestResults\opmodetest.json"
     if ($okZ -and (Test-Path $js)) {
         $j = Get-Content $js -Raw | ConvertFrom-Json
         $head = (git -C $Root rev-parse HEAD).Trim()
