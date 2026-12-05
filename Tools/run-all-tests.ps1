@@ -35,8 +35,12 @@ if ($ok -and (Test-Path "$Out\editmode.xml")) {
     Write-Host "   tests: total=$($r.total) passed=$($r.passed) failed=$($r.failed)"
 }
 
-# 2. Build (scenarios run in the player)
+# 2. Build (scenarios run in the player). robot-host / fake-sdk 先重編，免得把舊 class 打進發行版
 if (-not $SkipBuild) {
+    & powershell -ExecutionPolicy Bypass -File "$Root\Tools\robot-host\build.ps1"
+    $okH = ($LASTEXITCODE -eq 0)
+    & powershell -ExecutionPolicy Bypass -File "$Root\Tools\fake-sdk\build.ps1"
+    if (-not $okH -or $LASTEXITCODE -ne 0) { Write-Host "robot-host / fake-sdk build FAILED"; exit 1 }
     $built = Invoke-Step "build" $Unity @("-batchmode", "-nographics", "-quit", "-projectPath", "`"$Root`"",
         "-executeMethod", "BuildTool.BuildWindows", "-logFile", "`"$Out\build.log`"")
 } else { $built = Test-Path $Exe }
@@ -61,6 +65,25 @@ foreach ($s in $scenarios) {
     }
     $argv = @("-batchmode", "-nographics", "-$($s.n)") + $s.a + @("-logFile", "`"$Out\$($s.n).log`"")
     Invoke-Step $s.n $Exe $argv | Out-Null
+}
+
+# 4. 發行版驗證：把 zip 解壓到專案外，不設 FTCSIM_ROOT，確認真的只靠 host/ 就能跑
+if ($built) {
+    $zip = Get-ChildItem (Join-Path $Root "Build") -Filter "FTC-Sim-win64-v*.zip" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    $x = Join-Path $env:TEMP "ftcsim-zip-check"
+    Remove-Item $x -Recurse -Force -ErrorAction SilentlyContinue
+    Expand-Archive $zip.FullName $x
+    $px = Join-Path $x "FTC-Sim\FTC-Sim.exe"
+    Remove-Item Env:FTCSIM_ROOT -ErrorAction SilentlyContinue
+    $okZ = Invoke-Step "zip-opmodetest" $px @("-batchmode", "-nographics", "-opmodetest", "-logFile", "`"$Out\zip-opmodetest.log`"")
+    $js = Join-Path $x "FTC-Sim\TestResults\opmodetest.json"
+    if ($okZ -and (Test-Path $js)) {
+        $j = Get-Content $js -Raw | ConvertFrom-Json
+        $head = (git -C $Root rev-parse HEAD).Trim()
+        $okB = ($j.commit -eq $head -and -not $j.dirty)
+        Write-Host ("   zip build-info: commit={0} dirty={1} -> {2}" -f $j.commit, $j.dirty, $(if ($okB) { "matches HEAD" } else { "MISMATCH (expected $head, clean tree)" }))
+        if (-not $okB) { $results += [pscustomobject]@{ Step = "zip-build-info"; Result = "FAIL"; Exit = 1 } }
+    }
 }
 
 Write-Host ""

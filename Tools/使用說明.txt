@@ -1,8 +1,12 @@
-FTC 9427 模擬器 v0.1.0（BIOBUZZ 2026–27）使用說明
+FTC 9427 模擬器 v0.2.0（BIOBUZZ 2026–27）使用說明
 ================================================
 
-這一版是「階段 1 試用版」：只有內建麥克納姆車與無限時間的測試模式，
-還不能跑隊上的 Java 程式（TeamCode）。
+這一版是「階段 2 試用版」：內建麥克納姆車，可以跑隊上的 Java 程式（TeamCode）。
+還沒有比賽計時、計分與自動階段。
+
+★ 要跑 TeamCode 需要本機裝「完整 JDK」24 以上版本（不是只有 JRE），
+  因為模擬器用 javac 編譯你的程式。裝好後設定 JAVA_HOME 或放進 PATH。
+  （Oracle JDK / Temurin 都可以。找不到時，Driver Station 會顯示這段說明。）
 
 一、啟動
 --------
@@ -40,6 +44,18 @@ FTC 9427 模擬器 v0.1.0（BIOBUZZ 2026–27）使用說明
   十字鍵 上 / 下 / 左 / 右 = T / G / F / H
   start = Enter           back = Backspace
 
+四之一、跑隊上的程式（Driver Station）
+--------------------------------------
+1. 進入測試模式，按畫面右上角「▶ 使用隊上程式（Driver Station）」。
+2. 按「選擇資料夾…」挑 TeamCode 資料夾（含 .java 的資料夾；程式不用改）。
+   第一次預設用內附範例（host\sample-teamcode\good）；選過的位置會記住。
+3. 按「編譯並列出 OpMode」，從清單選 OpMode，再依序按 INIT → START → STOP。
+   搖桿、編碼器、IMU、電壓、Telemetry 都和實機一樣；手把交給 OpMode。
+   編譯錯誤會顯示檔名、行號；OpMode 丟例外或卡死時按 STOP，模擬器不會當掉。
+4. FTCLib 的 CommandOpMode、GamepadEx 可以直接用。Pedro Pathing 的程式可以
+   編譯，但定位器（Pinpoint 等）要到階段 5 才支援，載入時會列出缺少的部分。
+5. 這個模式只用滑鼠操作面板，免得按手把 A 鍵時誤觸面板。
+
 五、已知限制
 ------------
 1. 物理參數是「估計值」，還沒用實物校正。全部放在
@@ -53,7 +69,7 @@ FTC 9427 模擬器 v0.1.0（BIOBUZZ 2026–27）使用說明
    - 地墊摩擦 0.9
    - 機器人滾動阻力 0.03
    - 機器人尺寸、電池電壓 12.5 V、重心高度目前寫在程式內（下一版移進 physics.json）
-2. 尚未支援 Java 程式（TeamCode / Pedro Pathing），只能用內建車。
+2. Pedro Pathing 的定位器、Pinpoint、AprilTag 尚未支援（階段 5）。
 3. 還沒有比賽計時、計分與自動階段。
 4. 輪子編碼器由車身速度推算，打滑時不會反映輪子空轉。
 5. gamepad2 選「第二支手把」但沒接上時也會改用鍵盤，

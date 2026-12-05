@@ -188,7 +188,7 @@
 - [x] **Step 1:** 情境：打包 → 編譯範例 → INIT → START → 注入 `left_stick_y=-1` → 確認車往 +x 前進 → STOP；結果寫 `TestResults/opmodetest.json`（含 `commit`）
 - [x] **Step 2:** 負面情境：編譯錯誤、例外、缺 API、死迴圈（STOP 後 2 s 內恢復），各一個 JSON 欄位
 - [x] **Step 3:** 長時間：跑 300 s 的 OpMode，Java 與 Unity 記憶體平穩、無孤兒程序
-- [ ] **Step 4: Commit** `test: opmodetest end-to-end`
+- [x] **Step 4: Commit** `test: opmodetest end-to-end`（963d5c2..dfc49e2）
 
 ---
 
@@ -202,9 +202,9 @@
 
 ## Task 9：打包與交付試用
 
-- [ ] **Step 1:** `BuildTool` 把 `fake-sdk.jar`、`robot-host`、FTCLib `classes.jar` 放進 `Build/FTC-Sim/`；JDK 先沿用本機（內附 JDK 留給「發佈」階段）
+- [x] **Step 1:** `BuildTool` 把 `fake-sdk.jar`、`robot-host`、FTCLib `classes.jar` 放進 `Build/FTC-Sim/`；JDK 先沿用本機（內附 JDK 留給「發佈」階段）
 - [ ] **Step 2:** 全部測試通過後重新打包，確認 exe 時間晚於 HEAD commit
-- [ ] **Step 3:** 更新 README 路線表與使用說明（怎麼指定 TeamCode 資料夾）
+- [x] **Step 3:** 更新 README 路線表與使用說明（怎麼指定 TeamCode 資料夾）
 - [ ] **Step 4: Commit** `chore: v0.2.0 build`
 - [ ] **Step 5:** 交給使用者試用，用範例與（修好後的）隊上 TeamCode 各跑一次
 

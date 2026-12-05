@@ -15,7 +15,7 @@ FTC 31256 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽�
 2. 執行 `FTC-Sim.exe`，不用安裝、不用網路。
 3. 詳細操作看資料夾裡的 `使用說明.txt`。
 
-> v0.1.0 是**階段 1 試用版**：只能開內建的麥克納姆車，還不能跑隊上的 Java 程式，也還沒有比賽計時和計分。
+> v0.2.0 是**階段 2 試用版**：可以在內建麥克納姆車上跑隊上的 Java 程式（TeamCode，FTCLib 為主；需要本機裝 JDK 24 以上），還沒有比賽計時和計分。
 
 ## 目前功能（v0.1.0）
 
@@ -44,7 +44,7 @@ FTC 31256 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽�
 ### 已知限制
 
 - 物理參數是**估計值**，還沒用實物校正（球質量、HIVE 翻倒門檻、地墊摩擦），試用時特別想知道跟實際比起來準不準。
-- 還不能跑 TeamCode，沒有比賽計時、計分和自動階段。
+- 需要本機安裝**完整 JDK 24 以上**（不是只有 JRE）；Pedro Pathing 的 OpMode 可以編譯，但要到階段 5 才能跑。沒有比賽計時、計分和自動階段。
 - 輪子編碼器由車身速度推算，打滑時不會反映輪子空轉。
 
 ## 開發路線
@@ -52,7 +52,7 @@ FTC 31256 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽�
 | 階段 | 內容 | 狀態 |
 |---|---|---|
 | 1 可以開的車 | 場地與碰撞、球物理、HIVE、內建麥克納姆車、測試模式 | ✅ v0.1.0 試用中 |
-| 2 跑真的程式 | 假 FTC SDK 12.0.0、javac 編譯、OpMode 生命週期、Driver Station 面板、Telemetry、編碼器、IMU、FTCLib | ⏳ |
+| 2 跑真的程式 | 假 FTC SDK 12.0.0、javac 編譯、OpMode 生命週期、Driver Station 面板、Telemetry、編碼器、IMU、FTCLib | ✅ v0.2.0 試用中 |
 | 3 機器人匯入 | 匯入 Onshape 匯出的 GLB、把零件對應到馬達名稱、吸球／發射 | ⏳ |
 | 4 比賽模式 | AUTO 30 s → 轉換 8 s → TELEOP 2:00、HIVE TIP、FLOWER、GARDEN、自動計分 | ⏳ |
 | 5 自動階段工具 | Pedro Pathing 定位器（Pinpoint、OctoQuad、死輪）與 tuning 調參程式、AprilTag | ⏳ |

@@ -49,14 +49,14 @@ namespace FtcSim.Bridge
             Model = new DriverStationModel(this) { TeamCodeDir = PlayerPrefs.GetString("teamcode", "") };
             var java = RobotHostProcess.FindJava();
             if (java == null) { Fail("找不到 JDK：請安裝 JDK 24 以上（要完整 JDK，不是只有 JRE）並設定 JAVA_HOME"); return; }
-            paths = HostPaths.ForProjectRoot(HostPaths.FindRoot(Path.GetFullPath(Path.Combine(Application.dataPath, ".."))));
+            paths = HostPaths.Resolve(Path.GetFullPath(Path.Combine(Application.dataPath, "..")), Path.GetFullPath(Path.Combine(Application.dataPath, "..")));
             if (!paths.Available) { Fail(paths.Error); return; }
             if (string.IsNullOrWhiteSpace(Model.TeamCodeDir)) Model.TeamCodeDir = paths.SampleTeamCode;
 
             srv = new BridgeServer();
             host = new RobotHostProcess();
             int port = srv.Listen();
-            host.Start(java, paths.HostClasses, port, paths.Libs, paths.WorkDir);
+            host.Start(java, paths.HostClasses, port, paths.Libs, paths.WorkDir, libs5: paths.PedroJars);
             Status = HostStatus.Starting; StatusText = "正在啟動機器人程序…";
             startResult = 0;
             var s = srv; var h = host;

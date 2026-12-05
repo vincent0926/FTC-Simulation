@@ -308,5 +308,45 @@ namespace FtcSim.Tests
             }
             finally { srv.Dispose(); host.Dispose(); }
         }
+
+        [Test]
+        public void HostPaths_Resolve_PrefersPackagedOverProjectRoot()
+        {
+            var t = Path.Combine(Path.GetTempPath(), "ftcsim-hp-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                var h = Path.Combine(t, "host");
+                Directory.CreateDirectory(Path.Combine(h, "classes")); Directory.CreateDirectory(Path.Combine(h, "libs"));
+                File.WriteAllText(Path.Combine(h, "fake-sdk.jar"), ""); File.WriteAllText(Path.Combine(h, "libs", "ftclib-core.jar"), "");
+                File.WriteAllText(Path.Combine(h, "libs", "pedro-core.jar"), "");
+                var p = HostPaths.Resolve(t, Root);   // Root 是專案：Tools/ 也在，但必須優先用 host/
+                Assert.IsTrue(p.Available, p.Error);
+                Assert.IsTrue(p.FakeSdkJar.StartsWith(h), p.FakeSdkJar);
+                Assert.AreEqual(1, p.PedroJars.Count);
+            }
+            finally { try { Directory.Delete(t, true); } catch (IOException) { } }
+        }
+
+        [Test]
+        public void HostPaths_Packaged_IncompleteReportsError()
+        {
+            var t = Path.Combine(Path.GetTempPath(), "ftcsim-hp-" + Guid.NewGuid().ToString("N"));
+            try
+            {
+                Directory.CreateDirectory(Path.Combine(t, "host", "classes"));
+                var p = HostPaths.Resolve(t, Root);
+                Assert.IsFalse(p.Available);
+                StringAssert.Contains("發行資料夾不完整", p.Error);
+            }
+            finally { try { Directory.Delete(t, true); } catch (IOException) { } }
+        }
+
+        [Test]
+        public void HostPaths_ProjectRoot_IncludesPedroJars()
+        {
+            var p = HostPaths.ForProjectRoot(Root);
+            if (!File.Exists(Path.Combine(Root, "Tools", "sdk-ref", "pedro-core.jar"))) Assert.Ignore("沒有 Pedro jar");
+            Assert.GreaterOrEqual(p.PedroJars.Count, 1);
+        }
     }
 }

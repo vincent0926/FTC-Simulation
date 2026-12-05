@@ -10,7 +10,7 @@ public static class BuildTool
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
     const string OutDir = "Build/FTC-Sim";
-    public const string Version = "0.1.0";
+    public const string Version = "0.2.0";
     static string ZipPath => "Build/FTC-Sim-win64-v" + Version + ".zip";
     const string ReadmePath = "Tools/使用說明.txt";
 
@@ -78,6 +78,11 @@ public static class BuildTool
         }
         if (ok)
         {
+            try { CopyHost(); }
+            catch (System.Exception e) { Debug.LogError("COPY HOST FAILED: " + e); ok = false; }
+        }
+        if (ok)
+        {
             try { MakeZip(); }
             catch (System.Exception e) { Debug.LogError("ZIP FAILED: " + e); ok = false; }
         }
@@ -105,6 +110,40 @@ public static class BuildTool
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "build-info.json"), "{ \"commit\": \"" + commit + "\", \"dirty\": " + (dirty ? "true" : "false") + " }");
         Debug.Log("BUILD INFO: " + commit + (dirty ? " (dirty)" : ""));
+    }
+
+    // 把機器人程序（Java）執行時需要的檔案放進 OutDir/host：只放 runtime classpath 用到的，不放真 SDK jar 與測試夾具
+    static void CopyHost()
+    {
+        string host = Path.Combine(OutDir, FtcSim.Bridge.HostPaths.PackagedDir);
+        if (Directory.Exists(host)) Directory.Delete(host, true);
+        string classes = "Tools/robot-host/out/classes", sdk = "Tools/fake-sdk/out/fake-sdk.jar", good = "Tools/sample-teamcode/good";
+        if (!Directory.Exists(classes)) throw new DirectoryNotFoundException("先執行 Tools/robot-host/build.ps1: " + classes);
+        if (!File.Exists(sdk)) throw new FileNotFoundException("先執行 Tools/fake-sdk/build.ps1", sdk);
+        CopyDir(classes, Path.Combine(host, "classes"));
+        File.Copy(sdk, Directory.CreateDirectory(host).FullName + "/fake-sdk.jar");
+        string libs = Path.Combine(host, "libs"); Directory.CreateDirectory(libs);
+        var jars = new System.Collections.Generic.List<string> { "ftclib-core.jar" };
+        jars.AddRange(FtcSim.Bridge.HostPaths.PedroJarNames);
+        foreach (var j in jars)
+        {
+            string src = "Tools/sdk-ref/" + j;
+            if (!File.Exists(src)) throw new FileNotFoundException("先執行 Tools/extract-sdk.ps1", src);
+            File.Copy(src, Path.Combine(libs, j));
+        }
+        CopyDir(good, Path.Combine(host, "sample-teamcode", "good"));
+        Debug.Log("HOST COPIED: " + host);
+    }
+
+    static void CopyDir(string from, string to)
+    {
+        Directory.CreateDirectory(to);
+        foreach (var f in Directory.GetFiles(from, "*", SearchOption.AllDirectories))
+        {
+            string dst = Path.Combine(to, f.Substring(from.Length).TrimStart('/', '\\'));
+            Directory.CreateDirectory(Path.GetDirectoryName(dst));
+            File.Copy(f, dst, true);
+        }
     }
 
     // 不打包的東西:情境測試結果、Unity 的除錯備份資料夾、log

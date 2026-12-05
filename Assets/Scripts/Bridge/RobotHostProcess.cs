@@ -70,10 +70,11 @@ namespace FtcSim.Bridge
 
         /// <summary>libs：--lib 的 jar（假 SDK 放第一個）；work：編譯輸出資料夾。</summary>
         public void Start(string javaExe, string classpath, int port, System.Collections.Generic.IEnumerable<string> libs, string work,
-            string mainClass = "com.ftcsim.host.Main")
+            string mainClass = "com.ftcsim.host.Main", System.Collections.Generic.IEnumerable<string> libs5 = null)
         {
             var args = new StringBuilder($"-cp \"{classpath}\" {mainClass} --port {port}");
             if (libs != null) foreach (var l in libs) args.Append(" --lib \"").Append(l).Append('"');
+            if (libs5 != null) foreach (var l in libs5) args.Append(" --lib5 \"").Append(l).Append('"');
             if (!string.IsNullOrEmpty(work)) args.Append(" --work \"").Append(work).Append('"');
             var psi = new ProcessStartInfo(javaExe, args.ToString())
             {

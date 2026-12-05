@@ -10,6 +10,11 @@ namespace FtcSim.Bridge
     public sealed class HostPaths
     {
         public string HostClasses, FakeSdkJar, FtcLibJar, WorkDir, SampleTeamCode;
+        /// <summary>Pedro 的 jar（--lib5：缺少的符號歸類為「Phase 5 實作」）。可為空。</summary>
+        public List<string> PedroJars = new List<string>();
+        /// <summary>發行版資料夾名稱（exe 旁邊的 host/）。</summary>
+        public const string PackagedDir = "host";
+        public static readonly string[] PedroJarNames = { "pedro-core.jar", "pedro-revhub.jar", "pedro-tuning.jar" };
         /// <summary>null = 一切就緒；否則是給使用者看的原因。</summary>
         public string Error;
         public bool Available => Error == null;
@@ -31,6 +36,37 @@ namespace FtcSim.Bridge
             return start;
         }
 
+        /// <summary>發行版：exeDir/host/{classes, fake-sdk.jar, libs/*.jar, sample-teamcode/good}。</summary>
+        public static HostPaths ForPackaged(string exeDir, string workDir = null)
+        {
+            var h = Path.Combine(exeDir, PackagedDir);
+            var p = new HostPaths
+            {
+                HostClasses = Path.Combine(h, "classes"),
+                FakeSdkJar = Path.Combine(h, "fake-sdk.jar"),
+                FtcLibJar = Path.Combine(h, "libs", "ftclib-core.jar"),
+                SampleTeamCode = Path.Combine(h, "sample-teamcode", "good"),
+                WorkDir = workDir ?? Path.Combine(Path.GetTempPath(), "ftcsim-work"),
+            };
+            foreach (var n in PedroJarNames) { var j = Path.Combine(h, "libs", n); if (File.Exists(j)) p.PedroJars.Add(j); }
+            p.Validate("發行資料夾不完整：重新解壓縮 zip");
+            return p;
+        }
+
+        /// <summary>優先用 exe 旁的 host/（發行版），沒有才往上找專案根目錄（開發）。</summary>
+        public static HostPaths Resolve(string exeDir, string projectStart, string workDir = null)
+        {
+            if (Directory.Exists(Path.Combine(exeDir, PackagedDir, "classes"))) return ForPackaged(exeDir, workDir);
+            return ForProjectRoot(FindRoot(projectStart), workDir);
+        }
+
+        void Validate(string hint)
+        {
+            if (!Directory.Exists(HostClasses)) Error = "找不到機器人程序（" + hint + "）";
+            else if (!File.Exists(FakeSdkJar)) Error = "找不到假 FTC SDK（" + hint + "）";
+            else if (!File.Exists(FtcLibJar)) Error = "找不到 FTCLib（" + hint + "）";
+        }
+
         public static HostPaths ForProjectRoot(string root, string workDir = null)
         {
             var p = new HostPaths
@@ -41,6 +77,8 @@ namespace FtcSim.Bridge
                 SampleTeamCode = Path.Combine(root, "Tools", "sample-teamcode", "good"),
                 WorkDir = workDir ?? Path.Combine(Path.GetTempPath(), "ftcsim-work"),
             };
+            var sdkRef = Path.Combine(root, "Tools", "sdk-ref");
+            foreach (var n in PedroJarNames) { var j = Path.Combine(sdkRef, n); if (File.Exists(j)) p.PedroJars.Add(j); }
             if (!Directory.Exists(p.HostClasses)) p.Error = "找不到機器人程序：請先執行 Tools/robot-host/build.ps1";
             else if (!File.Exists(p.FakeSdkJar)) p.Error = "找不到假 FTC SDK：請先執行 Tools/fake-sdk/build.ps1";
             else if (!File.Exists(p.FtcLibJar)) p.Error = "找不到 FTCLib：請先執行 Tools/extract-sdk.ps1";
