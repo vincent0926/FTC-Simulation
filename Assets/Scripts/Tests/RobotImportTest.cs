@@ -18,6 +18,8 @@ namespace FtcSim
     //  2) 飛輪加速到穩定轉速;送球輪轉動 → 發射 1 顆,飛輪掉速
     //  3) 出球速度由壓縮量伺服決定(測試依目標位置算出需要的伺服位置);球進紅方朝上 CELL
     //  4) 沒有飛輪轉速時送球輪轉動不會出球
+    // 情境 -launchopmode:同 -launchtest,但控制改由真的 Java OpMode(Tools/sample-teamcode/shooter/ShooterSample)經橋接下指令:
+    //  A = 吸球、Y = 飛輪、X = 送球、左扳機 = 壓縮量伺服位置;並檢查飛輪速度 getVelocity 與 Telemetry 回傳。
     public class RobotImportTest : MonoBehaviour
     {
         public static string ReferenceJson => Path.Combine(Application.streamingAssetsPath, "robots", "reference", "reference.json");
@@ -27,6 +29,7 @@ namespace FtcSim
         {
             SimBootstrap.RegisterScenario("-robottest", () => Start("robottest", 60f));
             SimBootstrap.RegisterScenario("-launchtest", () => Start("launchtest", 90f));
+            SimBootstrap.RegisterScenario("-launchopmode", () => Start("launchopmode", 240f));
         }
 
         static void Start(string name, float timeout)
@@ -107,16 +110,65 @@ namespace FtcSim
             data["wheelFlRotation"] = fl.localRotation.eulerAngles.ToString();
         }
 
+        static float ParseTel(string tel, string key)
+        {
+            foreach (var line in tel.Split('\n'))
+            {
+                int i = line.IndexOf(key, System.StringComparison.Ordinal);
+                if (i < 0) continue;
+                var v = line.Substring(i + key.Length).TrimStart(' ', ':', '=');
+                if (float.TryParse(v.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var f)) return f;
+            }
+            return float.NaN;
+        }
+
         static Protocol.MotorCmd Cmd(float p) => new Protocol.MotorCmd { Power = p, RunMode = 1, ZeroPower = 0 };
 
-        static void Drive(RobotMechanisms m, float intake, float flywheel, float feeder, float servo)
-            => m.Apply(new[] { Cmd(intake), Cmd(flywheel), Cmd(feeder), Cmd(servo) }, 0);
+        bool viaJava;
+        void Drive(RobotMechanisms m, float intake, float flywheel, float feeder, float servo)
+        {
+            if (!viaJava) { m.Apply(new[] { Cmd(intake), Cmd(flywheel), Cmd(feeder), Cmd(servo) }, 0); return; }
+            // 經由真的 OpMode:A = 吸球、Y(North) = 飛輪、X(West) = 送球、左扳機 = 壓縮量位置
+            InputRouter.SetFake(1, new RawPad { Connected = true, South = intake > 0.5f, North = flywheel > 0f, West = feeder > 0.5f, LT = servo > 0f ? Mathf.Clamp01(servo * (1f - InputRouter.Deadzone) + InputRouter.Deadzone) : 0f });   // 反推 InputRouter 的死區換算
+        }
+
+        IEnumerator StartOpMode(List<string> fails, Dictionary<string, object> data)
+        {
+            var link = TestModeSession.Link;
+            link.Enable();
+            float end = Time.realtimeSinceStartup + 30f;
+            while (link.Status != RobotLink.HostStatus.Ready && link.Status != RobotLink.HostStatus.Failed && Time.realtimeSinceStartup < end) yield return null;
+            if (link.Status != RobotLink.HostStatus.Ready) { fails.Add("Java host not ready: " + link.StatusText); yield break; }
+            var m = link.Model;
+            m.TeamCodeDir = System.IO.Path.GetFullPath(System.IO.Path.Combine(link.Paths.SampleTeamCode, "..", "shooter"));
+            m.Compile();
+            end = Time.realtimeSinceStartup + 90f;
+            while (m.State != DsState.Ready && m.State != DsState.CompileFailed && Time.realtimeSinceStartup < end) yield return null;
+            if (m.State != DsState.Ready) { fails.Add("compile failed: " + m.CompileText); yield break; }
+            const string Cls = "org.firstinspires.ftc.teamcode.sample.ShooterSample";
+            if (m.OpModes.Find(o => o.ClassName == Cls) == null) { fails.Add("ShooterSample not listed"); yield break; }
+            m.Select(Cls); m.Init();
+            end = Time.realtimeSinceStartup + 30f;
+            while (m.State != DsState.Inited && m.State != DsState.Error && Time.realtimeSinceStartup < end) yield return null;
+            if (m.State != DsState.Inited) { fails.Add("INIT failed: " + m.ErrorText); yield break; }
+            viaJava = true;
+            InputRouter.SetFake(1, new RawPad { Connected = true });
+            m.Start();
+            end = Time.realtimeSinceStartup + 10f;
+            while (m.State != DsState.Running && Time.realtimeSinceStartup < end) yield return null;
+            if (m.State != DsState.Running) fails.Add("START failed: " + m.ErrorText);
+        }
 
         IEnumerator RunLaunchTest(ConfiguredRobot robot, Dictionary<string, object> data, List<string> fails)
         {
             var mech = robot.Mechanisms; var ch = robot.Chassis; var cfg = robot.Config;
             var red = Hive.Get(Alliance.Red);
             if (red == null || red.Detector == null) { fails.Add("no red HIVE"); yield break; }
+            if (mode == "launchopmode")
+            {
+                yield return StartOpMode(fails, data);
+                if (fails.Count > 0) yield break;
+            }
             GamePieceManager.ClearAll();
             Hive.ResetAllToMatchStart();
             int upCell = red.UpCell;
@@ -159,6 +211,17 @@ namespace FtcSim
             float omega0 = mech.FlywheelOmega;
             data["flywheelOmega"] = omega0;
             if (omega0 * cfg.FindByHardware("flywheel").RadiusM < MechanismMath.LaunchMinSurfaceSpeed) { fails.Add("flywheel did not spin up"); yield break; }
+            if (viaJava)
+            {
+                // getVelocity（ticks/s）= ω / 2π · 28 tick/rev（gobilda-5203-6000）
+                float expectedVel = omega0 / (2f * Mathf.PI) * 28f;
+                var tel = TestModeSession.Link.Model.Telemetry ?? "";
+                data["telemetry"] = tel;
+                float vel = ParseTel(tel, "fwVel");
+                data["fwVelFromJava"] = vel; data["fwVelExpected"] = expectedVel;
+                if (Mathf.Abs(vel - expectedVel) > 0.1f * expectedVel) fails.Add($"getVelocity {vel:0.0} vs expected {expectedVel:0.0}");
+                if (ParseTel(tel, "fwPos") <= 0f) fails.Add("flywheel encoder position did not advance");
+            }
 
             // ---- 3) 依目標位置算出需要的壓縮量 ----
             Vector3 target = red.transform.TransformPoint(new Vector3(0f, 0.12f, sign * 0.40f));

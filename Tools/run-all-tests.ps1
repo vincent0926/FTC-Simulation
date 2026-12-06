@@ -53,6 +53,7 @@ $scenarios = @(
     @{ n = "drivetest"; a = @() },
     @{ n = "robottest"; a = @() },
     @{ n = "launchtest"; a = @() },
+    @{ n = "launchopmode"; a = @() },
     @{ n = "opmodetest"; a = @() },
     @{ n = "opmodeneg-compile"; a = @() },
     @{ n = "opmodeneg-throw"; a = @() },
