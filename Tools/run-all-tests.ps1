@@ -79,6 +79,7 @@ if ($built) {
     $px = Join-Path $zdir "FTC-Sim\FTC-Sim.exe"
     Remove-Item Env:FTCSIM_ROOT -ErrorAction SilentlyContinue
     $okZ = Invoke-Step "zip-opmodetest" $px @("-batchmode", "-nographics", "-opmodetest", "-logFile", "`"$Out\zip-opmodetest.log`"")
+    Invoke-Step "zip-launchtest" $px @("-batchmode", "-nographics", "-launchtest", "-logFile", "`"$Out\zip-launchtest.log`"") | Out-Null
     $js = Join-Path $zdir "FTC-Sim\TestResults\opmodetest.json"
     if ($okZ -and (Test-Path $js)) {
         $j = Get-Content $js -Raw | ConvertFrom-Json

@@ -10,7 +10,7 @@ public static class BuildTool
 {
     const string ScenePath = "Assets/Scenes/Main.unity";
     const string OutDir = "Build/FTC-Sim";
-    public const string Version = "0.2.0";
+    public const string Version = "0.3.0";
     static string ZipPath => "Build/FTC-Sim-win64-v" + Version + ".zip";
     const string ReadmePath = "Tools/使用說明.txt";
 
