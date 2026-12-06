@@ -7,7 +7,7 @@ FTC 31256 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽�
 
 ## 下載
 
-**[⬇ 下載 v0.1.0（Windows 64 位元，約 50 MB）](https://github.com/vincent0926/FTC-Simulation/releases/download/v0.1.0/FTC-Sim-win64-v0.1.0.zip)**
+**[⬇ 下載 v0.3.0（Windows 64 位元，約 48 MB）](https://github.com/vincent0926/FTC-Simulation/releases/download/v0.3.0/FTC-Sim-win64-v0.3.0.zip)**
 
 所有版本：[Releases 頁面](https://github.com/vincent0926/FTC-Simulation/releases)
 
@@ -17,7 +17,7 @@ FTC 31256 自己做的 Windows 桌面模擬器，用 Unity 做出 2026–27 賽�
 
 > v0.3.0 是**階段 3 試用版**：除了階段 2 的「跑隊上的 Java 程式」，可以匯入機器人 GLB 模型、在設定頁把零件對應到馬達／伺服名稱，並且吸球、發射進 CELL（內附參考機器人和範例 OpMode）。需要本機裝 JDK 24 以上；還沒有比賽計時和計分。隊上自己的 Onshape 模型要等畫好之後才能驗收。
 
-## 目前功能（v0.1.0）
+## 目前功能
 
 | 功能 | 內容 |
 |---|---|
