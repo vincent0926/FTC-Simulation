@@ -58,6 +58,35 @@ namespace FtcSim.Tests
         }
 
         [Test]
+        public void Golden_Hardware()
+        {
+            var l = new System.Collections.Generic.List<Protocol.AuxDevice>
+            {
+                new Protocol.AuxDevice { Name = "intake", Kind = Protocol.AuxMotor, TicksPerRev = 537.7, MaxRpm = 312 },
+                new Protocol.AuxDevice { Name = "compression", Kind = Protocol.AuxServo },
+            };
+            Assert.AreEqual(Golden()["HARDWARE"], Hex(Protocol.FrameBytes(Protocol.HardwareType, Protocol.EncodeHardware(l))));
+        }
+
+        [Test]
+        public void Golden_AuxTick()
+        {
+            var t = new Protocol.AuxTickMsg { TickIndex = 1, Ticks = new double[] { 10, 0 }, Vel = new double[] { -2.5, 0 } };
+            Assert.AreEqual(Golden()["AUX_TICK"], Hex(Protocol.FrameBytes(Protocol.AuxTickType, Protocol.EncodeAuxTick(t))));
+        }
+
+        [Test]
+        public void Hardware_AndAuxTick_RoundTrip()
+        {
+            var l = Protocol.DecodeHardware(Protocol.EncodeHardware(new[] { new Protocol.AuxDevice { Name = "flywheel", Kind = 0, TicksPerRev = 28, MaxRpm = 6000 } }));
+            Assert.AreEqual("flywheel", l[0].Name);
+            Assert.AreEqual(6000, l[0].MaxRpm);
+            var a = Protocol.DecodeAuxTick(Protocol.EncodeAuxTick(new Protocol.AuxTickMsg { TickIndex = 5, Ticks = new double[] { 1, 2 }, Vel = new double[] { 3, 4 } }));
+            Assert.AreEqual(5u, a.TickIndex);
+            Assert.AreEqual(4.0, a.Vel[1]);
+        }
+
+        [Test]
         public void Golden_CompileResult()
         {
             var c = new Protocol.CompileResult { Ok = false };

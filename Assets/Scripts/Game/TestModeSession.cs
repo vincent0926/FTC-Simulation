@@ -12,7 +12,10 @@ namespace FtcSim
         public static Alliance RobotAlliance = Alliance.Red;
         public static bool PiecesEnabled = true;   // 有無遊戲物件(下次 ResetPieces 生效)
         public static MecanumChassis Robot { get; private set; }
-        public static BuiltinRobot RobotModel { get; private set; }
+        public static GameObject RobotObject { get; private set; }
+        /// <summary>目前使用的機器人設定（null = 內建車）。</summary>
+        public static RobotConfig CustomConfig { get; private set; }
+        public static ConfiguredRobot Custom { get; private set; }
         public static InputRouter Router { get; private set; }
         public static bool Active { get; private set; }
         public static FtcGamepadState LastGamepad1;
@@ -40,8 +43,10 @@ namespace FtcSim
                 Gamepad2Source = SettingsStore.Gamepad2Source,
                 PadSource = new FallbackPadSource(),
             };
-            RobotModel = BuiltinRobot.Create(RobotAlliance);
-            Robot = RobotModel.Chassis;
+            var builtin = BuiltinRobot.Create(RobotAlliance);
+            RobotObject = builtin.gameObject;
+            Robot = builtin.Chassis;
+            CustomConfig = null; Custom = null;
             GamePieceManager.PreloadAlliance = RobotAlliance;
             ResetPieces();
             driverGo = new GameObject("TestModeDriver");
@@ -50,7 +55,7 @@ namespace FtcSim
             Link.Chassis = Robot; Link.Router = Router;
             if (!Application.isBatchMode) { driverGo.AddComponent<TestHud>(); driverGo.AddComponent<DriverStationPanel>(); }
             var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
-            if (rig != null) { rig.Target = RobotModel.transform; rig.Orbit = false; rig.DriverAlliance = RobotAlliance; }
+            if (rig != null) { rig.Target = RobotObject.transform; rig.Orbit = false; rig.DriverAlliance = RobotAlliance; }
             Paused = false;
             Active = true;
         }
@@ -61,12 +66,35 @@ namespace FtcSim
             Link = null;
             if (driverGo != null) Object.Destroy(driverGo);
             driverGo = null;
-            if (RobotModel != null) { RobotModel.gameObject.SetActive(false); Object.Destroy(RobotModel.gameObject); }
-            RobotModel = null; Robot = null;
+            if (RobotObject != null) { RobotObject.SetActive(false); Object.Destroy(RobotObject); }
+            RobotObject = null; Robot = null; Custom = null; CustomConfig = null;
             var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
             if (rig != null) { rig.Target = null; rig.Orbit = true; }
             if (Active) Paused = false;
             Active = false;
+        }
+
+        /// <summary>載入 GLB + JSON 設定並取代目前的車。失敗時保留原本的車並回傳錯誤文字。</summary>
+        public static async System.Threading.Tasks.Task<string> UseCustomRobot(string jsonPath)
+        {
+            if (!Active) return "test mode not active";
+            try
+            {
+                var cfg = RobotConfig.Load(jsonPath);
+                var errs = cfg.Validate();
+                if (errs.Count > 0) return string.Join("; ", errs);
+                string glb = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(jsonPath)), cfg.GlbFile ?? "");
+                var model = await RobotModelLoader.LoadAsync(glb, cfg);
+                if (!Active) { Object.Destroy(model.Root); return "test mode ended while loading"; }
+                var robot = ConfiguredRobot.Create(model, cfg, RobotAlliance);
+                if (RobotObject != null) { RobotObject.SetActive(false); Object.Destroy(RobotObject); }
+                RobotObject = robot.gameObject; Robot = robot.Chassis; Custom = robot; CustomConfig = cfg;
+                if (Link != null) Link.Chassis = Robot;
+                var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
+                if (rig != null) rig.Target = RobotObject.transform;
+                return robot.Warnings.Count > 0 ? "warnings: " + string.Join("; ", robot.Warnings) : null;
+            }
+            catch (System.Exception e) { return e.Message; }
         }
 
         public static void ResetRobot()

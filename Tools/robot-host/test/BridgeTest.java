@@ -22,6 +22,9 @@ public class BridgeTest {
             new double[4], new double[4], 0, 0, 0, 0, 12.5f))));
         m.put("MOTORS", Protocol.frameBytes(Protocol.MOTORS, Protocol.encodeMotors(new Motors(1, List.of(
             new MotorCmd(0.5f, 1, 0, false), new MotorCmd(-0.5f, 1, 0, false), new MotorCmd(0.25f, 1, 0, false), new MotorCmd(0f, 1, 0, false))))));
+        m.put("HARDWARE", Protocol.frameBytes(Protocol.HARDWARE, Protocol.encodeHardware(List.of(
+            new AuxDevice("intake", Protocol.AUX_MOTOR, 537.7, 312), new AuxDevice("compression", Protocol.AUX_SERVO, 0, 0)))));
+        m.put("AUX_TICK", Protocol.frameBytes(Protocol.AUX_TICK, Protocol.encodeAuxTick(new AuxTick(1, new double[]{10, 0}, new double[]{-2.5, 0}))));
         m.put("COMPILE_RESULT", Protocol.frameBytes(Protocol.COMPILE_RESULT, Protocol.encodeCompileResult(new CompileResult(false,
             List.of(new Diagnostic("Bad.java", 10, 5, "型別錯誤")), List.of()))));
         return m;
@@ -52,6 +55,10 @@ public class BridgeTest {
             && Arrays.equals(t1.encoderTicks(), t0.encoderTicks()) && Arrays.equals(t1.encoderVel(), t0.encoderVel()) && t1.battery() == 12.5f, t1.toString());
         Motors m1 = Protocol.decodeMotors(Protocol.encodeMotors(new Motors(9, List.of(new MotorCmd(-1f, 2, 1, true)))));
         check("Motors_RoundTrip", m1.tickIndex() == 9 && m1.motors().get(0).equals(new MotorCmd(-1f, 2, 1, true)), m1.toString());
+        List<AuxDevice> h1 = Protocol.decodeHardware(Protocol.encodeHardware(List.of(new AuxDevice("flywheel", 0, 28, 6000), new AuxDevice("compression", 1, 0, 0))));
+        check("Hardware_RoundTrip", h1.size() == 2 && h1.get(0).equals(new AuxDevice("flywheel", 0, 28, 6000)) && h1.get(1).kind() == 1, h1.toString());
+        AuxTick a1 = Protocol.decodeAuxTick(Protocol.encodeAuxTick(new AuxTick(5, new double[]{1, 2}, new double[]{3, 4})));
+        check("AuxTick_RoundTrip", a1.tickIndex() == 5 && Arrays.equals(a1.ticks(), new double[]{1, 2}) && Arrays.equals(a1.vel(), new double[]{3, 4}), a1.toString());
         ErrorMsg e1 = Protocol.decodeError(Protocol.encodeError(new ErrorMsg("exception", "中文訊息", "at x.y(Z.java:1)")));
         check("Error_RoundTrip", e1.message().equals("中文訊息"), e1.toString());
         ErrorMsg big = Protocol.decodeError(Protocol.encodeError(new ErrorMsg("exception", "m", "x".repeat(100000))));

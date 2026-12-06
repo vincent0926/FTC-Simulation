@@ -28,6 +28,10 @@ namespace FtcSim.Bridge
 
         public MecanumChassis Chassis;
         public InputRouter Router;
+        /// <summary>額外裝置（吸球／飛輪／伺服…）；沒有就只有底盤四顆馬達。</summary>
+        public IAuxHardware Aux;
+        int auxSentVersion = -1;
+        double[] auxBase = new double[0], auxTicks = new double[0], auxVel = new double[0];
 
         BridgeServer srv;
         RobotHostProcess host;
@@ -95,6 +99,8 @@ namespace FtcSim.Bridge
             Teardown();
             Status = HostStatus.Off; StatusText = "";
             if (Chassis != null) for (int i = 0; i < 4; i++) Chassis.WheelPower[i] = 0f;
+            Aux?.ZeroAll();
+            auxSentVersion = -1;
         }
 
         void Teardown()
@@ -120,8 +126,19 @@ namespace FtcSim.Bridge
                 return;
             }
             if (Status != HostStatus.Ready) return;
+            SyncHardware();
             Drain();
             if ((host.HasExited || !srv.Connected) && Model.State != DsState.Disconnected) Model.OnDisconnected();
+        }
+
+        /// <summary>裝置清單有變（或剛連線）就重送 HARDWARE。INIT 之前一定要送到，Java 在 INIT 時才建立 HardwareMap。</summary>
+        public void SyncHardware()
+        {
+            if (srv == null || Status != HostStatus.Ready) return;
+            int v = Aux != null ? Aux.Version : 0;
+            if (v == auxSentVersion) return;
+            auxSentVersion = v;
+            srv.Send(Protocol.HardwareType, Protocol.EncodeHardware(Aux != null ? Aux.Devices : new System.Collections.Generic.List<Protocol.AuxDevice>()));
         }
 
         void Drain() { while (srv.Inbox.TryDequeue(out var f)) Model.HandleFrame(f); }
@@ -134,6 +151,7 @@ namespace FtcSim.Bridge
                 if (Enabled) for (int i = 0; i < 4; i++) Chassis.WheelPower[i] = 0f;   // 啟動中／失敗：內建開車已讓位，輪子保持 0
                 return;
             }
+            SyncHardware();
             Drain();
             bool active = Model.SessionActive;
             if (active && !wasActive)
@@ -141,11 +159,18 @@ namespace FtcSim.Bridge
                 tickIndex = 0; srv.ResetSession();
                 for (int i = 0; i < 4; i++) encBase[i] = Chassis.EncoderTicks[i];
                 yawBase = Chassis.HeadingRad;
+                if (Aux != null)
+                {
+                    int n = Aux.Devices.Count;
+                    auxTicks = new double[n]; auxVel = new double[n]; auxBase = new double[n];
+                    Aux.ReadEncoders(auxBase, auxVel);
+                }
             }   // 剛送出 INIT：tick 編號歸零
             wasActive = active;
             if (!active)
             {
                 for (int i = 0; i < 4; i++) Chassis.WheelPower[i] = 0f;
+                Aux?.ZeroAll();
                 return;
             }
 
@@ -169,11 +194,21 @@ namespace FtcSim.Bridge
             tickIndex++;
             Model.OnSimTick(simNs);
 
+            if (Aux != null && Aux.Devices.Count > 0)
+            {
+                int n = Aux.Devices.Count;
+                if (auxTicks.Length != n) { auxTicks = new double[n]; auxVel = new double[n]; auxBase = new double[n]; }
+                Aux.ReadEncoders(auxTicks, auxVel);
+                var rel = new double[n];
+                for (int i = 0; i < n; i++) rel[i] = auxTicks[i] - auxBase[i];
+                srv.Send(Protocol.AuxTickType, Protocol.EncodeAuxTick(new Protocol.AuxTickMsg { TickIndex = tick.TickIndex, Ticks = rel, Vel = auxVel }));
+            }
             var m = srv.Tick(tick);
             TickTimedOut = srv.LastTickTimedOut;
             Drain();
             for (int i = 0; i < 4 && i < m.Motors.Length; i++) Chassis.WheelPower[i] = Mathf.Clamp(m.Motors[i].Power, -1f, 1f) * MountSign.Value[i];
             Chassis.Brake = BrakeFrom(m);
+            if (Aux != null) { if (TickTimedOut) Aux.ZeroAll(); else Aux.Apply(m.Motors, 4); }
         }
     }
 }

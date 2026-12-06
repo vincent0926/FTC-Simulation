@@ -71,6 +71,8 @@ public final class Main {
         try {
             switch (f.type()) {
                 case Protocol.SHUTDOWN -> { if (runner != null) runner.shutdown(); bridge.close(); }
+                case Protocol.HARDWARE -> AuxHardware.devices = Protocol.decodeHardware(f.payload());
+                case Protocol.AUX_TICK -> AuxHardware.latest = Protocol.decodeAuxTick(f.payload());
                 case Protocol.INIT -> runner().init(Protocol.decodeString(f.payload()));
                 case Protocol.START -> runner().start();
                 case Protocol.STOP -> runner().stop();

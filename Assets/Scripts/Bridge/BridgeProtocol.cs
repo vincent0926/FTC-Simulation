@@ -12,8 +12,11 @@ namespace FtcSim.Bridge
         public const int MaxFrame = 1 << 20;
 
         public const byte Hello = 0x01, ListOpmodes = 0x10, CompileResultType = 0x11, OpmodeList = 0x12,
-            Init = 0x20, Start = 0x21, Stop = 0x22, Shutdown = 0x23,
-            State = 0x30, Error = 0x31, Telemetry = 0x32, TickType = 0x40, MotorsType = 0x41;
+            Init = 0x20, Start = 0x21, Stop = 0x22, Shutdown = 0x23, HardwareType = 0x24,
+            State = 0x30, Error = 0x31, Telemetry = 0x32, TickType = 0x40, MotorsType = 0x41, AuxTickType = 0x42;
+        public const byte AuxMotor = 0, AuxServo = 1;
+        /// <summary>MOTORS 項目的 runMode 若為此值，代表伺服：Power 欄位 = 位置 [0,1]，-1 = 尚未指令。</summary>
+        public const byte RunModeServo = 10;
 
         public static readonly string[] ButtonNames =
         {
@@ -58,6 +61,18 @@ namespace FtcSim.Bridge
         {
             public uint TickIndex;
             public MotorCmd[] Motors = new MotorCmd[0];
+        }
+
+        public class AuxDevice
+        {
+            public string Name; public byte Kind; public double TicksPerRev, MaxRpm;
+        }
+
+        public class AuxTickMsg
+        {
+            public uint TickIndex;
+            public double[] Ticks = new double[0];
+            public double[] Vel = new double[0];
         }
 
         public class Diagnostic { public string File; public int Line, Col; public string Message; }
@@ -195,6 +210,35 @@ namespace FtcSim.Bridge
             for (int i = 0; i < n; i++)
                 m.Motors[i] = new MotorCmd { Power = r.ReadSingle(), RunMode = r.ReadByte(), ZeroPower = r.ReadByte(), ResetEncoder = r.ReadByte() != 0 };
             return m;
+        });
+
+        public static byte[] EncodeHardware(IList<AuxDevice> l) => Build(w =>
+        {
+            w.Write((byte)l.Count);
+            foreach (var d in l) { Str(w, d.Name); w.Write(d.Kind); w.Write(d.TicksPerRev); w.Write(d.MaxRpm); }
+        });
+
+        public static List<AuxDevice> DecodeHardware(byte[] p) => Parse(p, r =>
+        {
+            var l = new List<AuxDevice>();
+            for (int i = 0, n = r.ReadByte(); i < n; i++)
+                l.Add(new AuxDevice { Name = Str(r), Kind = r.ReadByte(), TicksPerRev = r.ReadDouble(), MaxRpm = r.ReadDouble() });
+            return l;
+        });
+
+        public static byte[] EncodeAuxTick(AuxTickMsg t) => Build(w =>
+        {
+            w.Write(t.TickIndex); w.Write((byte)t.Ticks.Length);
+            for (int i = 0; i < t.Ticks.Length; i++) { w.Write(t.Ticks[i]); w.Write(t.Vel[i]); }
+        });
+
+        public static AuxTickMsg DecodeAuxTick(byte[] p) => Parse(p, r =>
+        {
+            var t = new AuxTickMsg { TickIndex = r.ReadUInt32() };
+            int n = r.ReadByte();
+            t.Ticks = new double[n]; t.Vel = new double[n];
+            for (int i = 0; i < n; i++) { t.Ticks[i] = r.ReadDouble(); t.Vel[i] = r.ReadDouble(); }
+            return t;
         });
 
         public static byte[] EncodeCompileResult(CompileResult c) => Build(w =>

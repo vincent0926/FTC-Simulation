@@ -1,5 +1,6 @@
 package com.ftcsim.sdk;
 
+import com.ftcsim.host.AuxHardware;
 import com.ftcsim.host.Protocol;
 import com.ftcsim.host.Session;
 import com.ftcsim.host.SessionEvents;
@@ -35,6 +36,9 @@ public final class SimSession implements Session {
     private final SessionEvents events;
     private final Gamepad gamepad1 = new Gamepad(), gamepad2 = new Gamepad();
     private final SimMotor[] motors = new SimMotor[MOTOR_NAMES.length];
+    private final List<Protocol.AuxDevice> auxDevices = AuxHardware.devices;   // INIT 當下的額外裝置（階段 3）
+    private final SimMotor[] auxMotors = new SimMotor[auxDevices.size()];
+    private final SimServo[] auxServos = new SimServo[auxDevices.size()];
     private final HardwareMap hardwareMap = new HardwareMap();
     private final SimTelemetry telemetry;
     private final SimSensors sensors = new SimSensors();
@@ -50,6 +54,16 @@ public final class SimSession implements Session {
         for (int i = 0; i < motors.length; i++) {
             motors[i] = new SimMotor(i, TICKS_PER_REV, MAX_RPM);
             hardwareMap.put(MOTOR_NAMES[i], motors[i].device);
+        }
+        for (int k = 0; k < auxDevices.size(); k++) {
+            Protocol.AuxDevice d = auxDevices.get(k);
+            if (d.kind() == Protocol.AUX_SERVO) {
+                auxServos[k] = new SimServo();
+                hardwareMap.put(d.name(), auxServos[k].device);
+            } else {
+                auxMotors[k] = new SimMotor(MOTOR_NAMES.length + k, d.ticksPerRev(), d.maxRpm());
+                hardwareMap.put(d.name(), auxMotors[k].device);
+            }
         }
         hardwareMap.put("imu", sensors.imu);
         hardwareMap.put("Control Hub", sensors.voltage);
@@ -106,6 +120,14 @@ public final class SimSession implements Session {
             if (t.encoderTicks() != null && i < t.encoderTicks().length) motors[i].encoderTicks = t.encoderTicks()[i];
             if (t.encoderVel() != null && i < t.encoderVel().length) motors[i].encoderVel = t.encoderVel()[i];
         }
+        Protocol.AuxTick at = AuxHardware.latest;
+        if (at != null) {
+            for (int k = 0; k < auxMotors.length && k < at.ticks().length; k++) {
+                if (auxMotors[k] == null) continue;
+                auxMotors[k].encoderTicks = at.ticks()[k];
+                auxMotors[k].encoderVel = at.vel()[k];
+            }
+        }
         sensors.yaw = t.yaw(); sensors.pitch = t.pitch(); sensors.roll = t.roll(); sensors.yawRate = t.yawRate(); sensors.battery = t.battery();
         SimClock.advanceAndWait(t.simTimeNs(), PARK_TIMEOUT_MS, () -> finished);
     }
@@ -116,6 +138,15 @@ public final class SimSession implements Session {
             boolean reset = m.resetPending;
             m.resetPending = false;
             l.add(new Protocol.MotorCmd(m.outPower(), m.outRunMode(), m.outZeroPower(), reset));
+        }
+        for (int k = 0; k < auxDevices.size(); k++) {
+            if (auxServos[k] != null) l.add(new Protocol.MotorCmd(auxServos[k].outPosition(), Protocol.RUNMODE_SERVO, 0, false));
+            else {
+                SimMotor m = auxMotors[k];
+                boolean reset = m.resetPending;
+                m.resetPending = false;
+                l.add(new Protocol.MotorCmd(m.outPower(), m.outRunMode(), m.outZeroPower(), reset));
+            }
         }
         return new Protocol.Motors(tickIndex, l);
     }

@@ -20,8 +20,8 @@ public final class Protocol {
 
     // type
     public static final int HELLO = 0x01, LIST_OPMODES = 0x10, COMPILE_RESULT = 0x11, OPMODE_LIST = 0x12,
-        INIT = 0x20, START = 0x21, STOP = 0x22, SHUTDOWN = 0x23,
-        STATE = 0x30, ERROR = 0x31, TELEMETRY = 0x32, TICK = 0x40, MOTORS = 0x41;
+        INIT = 0x20, START = 0x21, STOP = 0x22, SHUTDOWN = 0x23, HARDWARE = 0x24,
+        STATE = 0x30, ERROR = 0x31, TELEMETRY = 0x32, TICK = 0x40, MOTORS = 0x41, AUX_TICK = 0x42;
 
     public record Frame(int type, byte[] payload) {}
 
@@ -79,6 +79,13 @@ public final class Protocol {
     public record MotorCmd(float power, int runMode, int zeroPower, boolean resetEncoder) {}
 
     public record Motors(long tickIndex, List<MotorCmd> motors) {}
+
+    /** 額外裝置（階段 3）：kind 0 = 馬達、1 = 伺服。依順序對應 MOTORS 第 4 筆起的項目。 */
+    public record AuxDevice(String name, int kind, double ticksPerRev, double maxRpm) {}
+    public static final int AUX_MOTOR = 0, AUX_SERVO = 1;
+    /** MOTORS 項目中 runMode 的伺服標記：power 欄位 = 位置 [0,1]（-1 = 尚未指令）。 */
+    public static final int RUNMODE_SERVO = 10;
+    public record AuxTick(long tickIndex, double[] ticks, double[] vel) {}
 
     public record Diagnostic(String file, int line, int col, String message) {}
     public record MissingSymbol(String fromClass, String owner, String member, String reason) {}
@@ -155,6 +162,33 @@ public final class Protocol {
         List<MotorCmd> l = new ArrayList<>();
         for (int i = 0; i < n; i++) l.add(new MotorCmd(r.f32(), r.u8(), r.u8(), r.u8() != 0));
         return new Motors(idx, l);
+    }
+
+    public static byte[] encodeHardware(List<AuxDevice> l) {
+        W w = new W().u8(l.size());
+        for (AuxDevice d : l) w.str(d.name()).u8(d.kind()).f64(d.ticksPerRev()).f64(d.maxRpm());
+        return w.bytes();
+    }
+
+    public static List<AuxDevice> decodeHardware(byte[] p) {
+        R r = new R(p);
+        List<AuxDevice> l = new ArrayList<>();
+        for (int i = 0, n = r.u8(); i < n; i++) l.add(new AuxDevice(r.str(), r.u8(), r.f64(), r.f64()));
+        return l;
+    }
+
+    public static byte[] encodeAuxTick(AuxTick t) {
+        W w = new W().i32((int) t.tickIndex()).u8(t.ticks().length);
+        for (int i = 0; i < t.ticks().length; i++) w.f64(t.ticks()[i]).f64(t.vel()[i]);
+        return w.bytes();
+    }
+
+    public static AuxTick decodeAuxTick(byte[] p) {
+        R r = new R(p);
+        long idx = r.i32() & 0xFFFFFFFFL; int n = r.u8();
+        double[] t = new double[n], v = new double[n];
+        for (int i = 0; i < n; i++) { t[i] = r.f64(); v[i] = r.f64(); }
+        return new AuxTick(idx, t, v);
     }
 
     public static byte[] encodeCompileResult(CompileResult c) {
