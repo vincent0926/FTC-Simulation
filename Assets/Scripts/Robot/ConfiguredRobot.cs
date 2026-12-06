@@ -75,7 +75,7 @@ namespace FtcSim
             foreach (var p in cfg.Parts)
             {
                 var t = model.Find(p.NodePath);
-                if (t == null) { Warnings.Add($"part '{p.NodePath}' not found in model"); continue; }
+                if (t == null) { Warnings.Add($"part '{p.NodePath}' not found in model (model has: {string.Join(", ", model.Parts.GetRange(0, Mathf.Min(8, model.Parts.Count)).ConvertAll(x => x.Path))})"); continue; }
                 if (p.Role == PartRole.Wheel)
                 {
                     int i = CornerIndex(p.Corner);

@@ -1,0 +1,177 @@
+{
+  "Version": 1,
+  "Name": "reference",
+  "GlbFile": "reference.glb",
+  "ModelScale": 1,
+  "ModelRotationEuler": {
+    "x": 0,
+    "y": 0,
+    "z": 0
+  },
+  "MassKg": 12,
+  "CollisionCenter": {
+    "x": 0,
+    "y": 0.15,
+    "z": 0
+  },
+  "CollisionSize": {
+    "x": 0.4572,
+    "y": 0.3,
+    "z": 0.4572
+  },
+  "AutoCollision": true,
+  "IntakeCenter": {
+    "x": 0,
+    "y": 0.07,
+    "z": 0.235
+  },
+  "IntakeSize": {
+    "x": 0.3,
+    "y": 0.1,
+    "z": 0.08
+  },
+  "LauncherPosition": {
+    "x": 0,
+    "y": 0.36,
+    "z": 0.08
+  },
+  "LauncherDirection": {
+    "x": 0,
+    "y": 0.9396926207859083,
+    "z": 0.3420201433256688
+  },
+  "Capacity": 3,
+  "FlywheelInertiaKgM2": 0.0004,
+  "Parts": [
+    {
+      "NodePath": "Wheel_FL",
+      "Role": 1,
+      "Corner": 1,
+      "HardwareName": "",
+      "MotorId": "gobilda-5203-312",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.048,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "Wheel_FR",
+      "Role": 1,
+      "Corner": 2,
+      "HardwareName": "",
+      "MotorId": "gobilda-5203-312",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.048,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "Wheel_BL",
+      "Role": 1,
+      "Corner": 3,
+      "HardwareName": "",
+      "MotorId": "gobilda-5203-312",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.048,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "Wheel_BR",
+      "Role": 1,
+      "Corner": 4,
+      "HardwareName": "",
+      "MotorId": "gobilda-5203-312",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.048,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "IntakeRoller",
+      "Role": 2,
+      "Corner": 0,
+      "HardwareName": "intake",
+      "MotorId": "gobilda-5203-1150",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.03,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "Flywheel",
+      "Role": 3,
+      "Corner": 0,
+      "HardwareName": "flywheel",
+      "MotorId": "gobilda-5203-6000",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.048,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "Feeder",
+      "Role": 4,
+      "Corner": 0,
+      "HardwareName": "feeder",
+      "MotorId": "rev-core-hex",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0.02,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    },
+    {
+      "NodePath": "CompressionPlate",
+      "Role": 5,
+      "Corner": 0,
+      "HardwareName": "compression",
+      "MotorId": "",
+      "GearRatio": 1,
+      "Reversed": false,
+      "RadiusM": 0,
+      "SpinAxis": {
+        "x": 1,
+        "y": 0,
+        "z": 0
+      }
+    }
+  ],
+  "Compression": [
+    {
+      "Angle": 0,
+      "Efficiency": 0.3
+    },
+    {
+      "Angle": 180,
+      "Efficiency": 1
+    }
+  ]
+}

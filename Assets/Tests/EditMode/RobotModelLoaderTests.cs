@@ -34,6 +34,27 @@ namespace FtcSim.Tests
         }
 
         [Test]
+        public void UnwrapScene_RemovesSingleWrapper_KeepsChildren()
+        {
+            _root = new GameObject("root");
+            var scene = Child(_root.transform, "Scene");
+            var a = Child(scene, "Body"); Child(a, "Wheel");
+            RobotModelLoader.UnwrapScene(_root.transform);
+            var parts = RobotModelLoader.Enumerate(_root.transform);
+            Assert.IsNotNull(parts.Find(p => p.Path == "Body/Wheel"));
+            Assert.IsNull(parts.Find(p => p.Path.StartsWith("Scene")));
+        }
+
+        [Test]
+        public void UnwrapScene_TwoRootNodes_LeftAlone()
+        {
+            _root = new GameObject("root");
+            Child(_root.transform, "A"); Child(_root.transform, "B");
+            RobotModelLoader.UnwrapScene(_root.transform);
+            Assert.AreEqual(2, _root.transform.childCount);
+        }
+
+        [Test]
         public void Enumerate_ListsAllDescendants()
         {
             _root = new GameObject("root");

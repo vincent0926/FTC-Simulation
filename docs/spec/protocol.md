@@ -52,8 +52,10 @@ JDK 20 起 `Thread.stop()` 已不能用，所以 STOP 是**協作式**的：
 | 0x30 | `STATE` | J→U | `uint8 state`：0=IDLE、1=INITED、2=RUNNING、3=STOPPED、4=ERROR；有變化時才送 |
 | 0x31 | `ERROR` | J→U | `string kind`（`exception`／`scan`／`internal`／`stuck`）、`string message`、`string stackTrace` |
 | 0x32 | `TELEMETRY` | J→U | `string text`（整份 telemetry，每次 `update()` 才送；`\n` 分行） |
+| 0x24 | `HARDWARE` | U→J | 額外裝置清單，見 §4a；INIT 之前送出 |
 | 0x40 | `TICK` | U→J | 見 §4 |
-| 0x41 | `MOTORS` | J→U | 見 §4 |
+| 0x41 | `MOTORS` | J→U | 見 §4；項目 4 起是額外裝置（§4a） |
+| 0x42 | `AUX_TICK` | U→J | 額外馬達的編碼器，見 §4a |
 
 ## 4. 每 tick 資料
 
@@ -87,6 +89,15 @@ JDK 20 起 `Thread.stop()` 已不能用，所以 STOP 是**協作式**的：
 
 RUN_USING_ENCODER 的速度閉迴路（`setVelocity`）：Phase 2 在假 SDK 內以「功率 = 目標速度 / 馬達最大 tick 速度」近似，不做 PID。
 
+## 4a. 額外裝置（階段 3：吸球、飛輪、送球、壓縮量伺服）
+
+機器人設定檔（RobotConfig）裡角色為吸球／飛輪／送球／伺服的零件，會變成 `hardwareMap` 裡的裝置，名稱 = 設定的硬體名稱。
+
+- `HARDWARE`（Unity → Java）：`uint8 count`，每筆 `string name`、`uint8 kind`（0 = 馬達、1 = 伺服）、`float64 ticksPerRev`、`float64 maxRpm`。Unity 在連線後與每次裝置清單變動時送出，**一定在 INIT 之前**；Java 在 INIT 時依最後一份清單建立 `HardwareMap`。沒收到 = 空清單 = 階段 2 的行為。
+- `AUX_TICK`（Unity → Java）：`uint32 tickIndex`、`uint8 count`，每個裝置 `float64 ticks`、`float64 velTicksPerSec`（**自 INIT 起算**，伺服填 0）。每個 TICK 之前送；只在清單非空時送。
+- `MOTORS` 的第 `4 + k` 項對應 `HARDWARE` 的第 `k` 個裝置。馬達項目同 §4；**伺服**項目 `runMode = 10`，`power` 欄位 = 位置 [0,1]（已套用 `Direction` 與 `scaleRange`），`-1` = 程式從未指令。
+- 假 SDK：馬達是 `DcMotorEx`（`getVelocity`、`getCurrentPosition` 來自 `AUX_TICK`），伺服是 `Servo`。
+
 ## 5. 內建車硬體表（Phase 2 唯一的 `HardwareMap`）
 
 來源：`BuiltinRobot`、`MecanumChassis`、`MotorCatalog`。
@@ -115,4 +126,4 @@ RUN_USING_ENCODER 的速度閉迴路（`setVelocity`）：Phase 2 在假 SDK 內
 ## 7. 測試用 golden bytes
 
 Task 2 Step 1 把下列範例訊息的位元組存成雙邊共用的 `docs/spec/protocol-golden.hex`，C# 與 Java 各自測編解碼與它一致：
-`HELLO(1)`、`TICK`（tickIndex=1、simTimeNs=8333333、gamepad1.left_stick_y=-1、其餘 0）、`MOTORS`（四個 power = 0.5、−0.5、0.25、0）、`COMPILE_RESULT`（一筆診斷）。
+`HELLO(1)`、`HARDWARE`（intake 馬達 + compression 伺服）、`AUX_TICK`、`TICK`（tickIndex=1、simTimeNs=8333333、gamepad1.left_stick_y=-1、其餘 0）、`MOTORS`（四個 power = 0.5、−0.5、0.25、0）、`COMPILE_RESULT`（一筆診斷）。

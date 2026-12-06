@@ -53,6 +53,19 @@ namespace FtcSim
             return string.Join("/", names);
         }
 
+        /// <summary>
+        /// glTFast 把 glTF 的 scene 實體化成 root 底下唯一一個子物件（"Scene"）。把它拿掉，零件路徑就不含 scene 名稱
+        /// （使用者在 Onshape 匯出時的 scene 名稱不是他們能控制的，不該進到存檔的路徑裡）。
+        /// </summary>
+        public static void UnwrapScene(Transform root)
+        {
+            if (root.childCount != 1) return;
+            var wrap = root.GetChild(0);
+            if (wrap.GetComponent<Renderer>() != null || wrap.GetComponent<MeshFilter>() != null) return;
+            while (wrap.childCount > 0) wrap.GetChild(0).SetParent(root, true);
+            UnityEngine.Object.DestroyImmediate(wrap.gameObject);
+        }
+
         public static List<ModelPart> Enumerate(Transform root)
         {
             var list = new List<ModelPart>();
@@ -112,6 +125,7 @@ namespace FtcSim
                 UnityEngine.Object.Destroy(root);
                 throw new InvalidDataException("GLB instantiate failed: " + glbPath);
             }
+            UnwrapScene(root.transform);
             if (cfg != null) ApplyCorrection(root.transform, cfg);
             var m = new LoadedRobotModel { Root = root, Parts = Enumerate(root.transform), Bounds = ComputeBounds(root.transform) };
             CheckSize(m);
