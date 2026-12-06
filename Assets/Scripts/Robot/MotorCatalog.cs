@@ -29,6 +29,8 @@ namespace FtcSim
         static MotorSpec Make(string id, float rpm, float stallNm, float stallA, float freeA, double ticks) =>
             new MotorSpec { Id = id, FreeSpeedRpm = rpm, StallTorqueNm = stallNm, StallCurrentA = stallA, FreeCurrentA = freeA, TicksPerRev = ticks };
 
+        public static IEnumerable<string> Ids => Specs.Keys;
+
         public static MotorSpec Get(string id)
         {
             if (id != null && Specs.TryGetValue(id, out var spec)) return spec;

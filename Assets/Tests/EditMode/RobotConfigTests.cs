@@ -69,3 +69,66 @@ namespace FtcSim.Tests
         }
     }
 }
+
+namespace FtcSim.Tests
+{
+    public class RobotSetupModelTests
+    {
+        [Test]
+        public void GetOrAdd_ReusesExistingPart()
+        {
+            var c = new RobotConfig();
+            var a = RobotSetupModel.GetOrAdd(c, "Body/A");
+            var b = RobotSetupModel.GetOrAdd(c, "Body/A");
+            Assert.AreSame(a, b);
+            Assert.AreEqual(1, c.Parts.Count);
+        }
+
+        [Test]
+        public void CycleRole_GivesDefaultsAndUniqueNames()
+        {
+            var c = new RobotConfig();
+            var p1 = RobotSetupModel.GetOrAdd(c, "A");
+            var p2 = RobotSetupModel.GetOrAdd(c, "B");
+            p1.Role = PartRole.Wheel; RobotSetupModel.CycleRole(c, p1);   // Wheel -> Intake
+            Assert.AreEqual(PartRole.Intake, p1.Role);
+            Assert.AreEqual("intake", p1.HardwareName);
+            p2.Role = PartRole.Wheel; RobotSetupModel.CycleRole(c, p2);   // 也變 Intake,名稱已被占用
+            Assert.AreEqual("", p2.HardwareName);
+            Assert.IsTrue(c.Validate().Exists(e => e.Contains("hardware name")));
+        }
+
+        [Test]
+        public void CycleCorner_WrapsAround()
+        {
+            var p = new PartConfig { Corner = WheelCorner.BackRight };
+            RobotSetupModel.CycleCorner(p);
+            Assert.AreEqual(WheelCorner.None, p.Corner);
+        }
+
+        [Test]
+        public void CycleMotor_StaysInCatalog()
+        {
+            var p = new PartConfig { MotorId = "gobilda-5203-312" };
+            for (int i = 0; i < 12; i++) { RobotSetupModel.CycleMotor(p); Assert.DoesNotThrow(() => MotorCatalog.Get(p.MotorId)); }
+        }
+
+        [Test]
+        public void TryFloat_IsCultureInvariant_AndRejectsGarbage()
+        {
+            Assert.IsTrue(RobotSetupModel.TryFloat("0.25", out var v)); Assert.AreEqual(0.25f, v);
+            Assert.IsFalse(RobotSetupModel.TryFloat("abc", out _));
+            Assert.IsFalse(RobotSetupModel.TryFloat("NaN", out _));
+        }
+
+        [Test]
+        public void CompressionRows_AddAndRemove_KeepAtLeastOne()
+        {
+            var c = new RobotConfig();
+            RobotSetupModel.AddCompressionRow(c);
+            Assert.AreEqual(3, c.Compression.Count);
+            RobotSetupModel.RemoveCompressionRow(c, 0); RobotSetupModel.RemoveCompressionRow(c, 0); RobotSetupModel.RemoveCompressionRow(c, 0);
+            Assert.AreEqual(1, c.Compression.Count);
+        }
+    }
+}

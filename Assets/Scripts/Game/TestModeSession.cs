@@ -53,11 +53,20 @@ namespace FtcSim
             driverGo.AddComponent<TestModeDriver>();
             Link = driverGo.AddComponent<FtcSim.Bridge.RobotLink>();
             Link.Chassis = Robot; Link.Router = Router;
-            if (!Application.isBatchMode) { driverGo.AddComponent<TestHud>(); driverGo.AddComponent<DriverStationPanel>(); }
+            if (!Application.isBatchMode)
+            {
+                driverGo.AddComponent<TestHud>(); driverGo.AddComponent<DriverStationPanel>(); driverGo.AddComponent<RobotSetupPanel>();
+            }
             var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
             if (rig != null) { rig.Target = RobotObject.transform; rig.Orbit = false; rig.DriverAlliance = RobotAlliance; }
             Paused = false;
             Active = true;
+            if (!Application.isBatchMode)
+            {
+                // 記住上次的機器人：檔案不在就維持內建車
+                string last = PlayerPrefs.GetString(RobotPrefKey, "");
+                if (!string.IsNullOrEmpty(last) && System.IO.File.Exists(last)) _ = UseCustomRobot(last);
+            }
         }
 
         public static void End()
@@ -74,27 +83,57 @@ namespace FtcSim
             Active = false;
         }
 
-        /// <summary>載入 GLB + JSON 設定並取代目前的車。失敗時保留原本的車並回傳錯誤文字。</summary>
+        public const string RobotPrefKey = "robotjson";
+        public static string ConfigPath { get; private set; }
+
+        /// <summary>載入 GLB + JSON 設定並取代目前的車。失敗時保留原本的車並回傳錯誤文字；成功回傳 null（有警告時回傳 "warnings: ..."）。</summary>
         public static async System.Threading.Tasks.Task<string> UseCustomRobot(string jsonPath)
+        {
+            try
+            {
+                var cfg = RobotConfig.Load(jsonPath);
+                string glb = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(jsonPath)), cfg.GlbFile ?? "");
+                var r = await UseRobotConfig(cfg, glb);
+                if (r == null || r.StartsWith("warnings")) { ConfigPath = jsonPath; PlayerPrefs.SetString(RobotPrefKey, jsonPath); PlayerPrefs.Save(); }
+                return r;
+            }
+            catch (System.Exception e) { return e.Message; }
+        }
+
+        /// <summary>以記憶體中的設定（可能還沒存檔）重建機器人，GLB 重新載入。</summary>
+        public static async System.Threading.Tasks.Task<string> UseRobotConfig(RobotConfig cfg, string glbPath)
         {
             if (!Active) return "test mode not active";
             try
             {
-                var cfg = RobotConfig.Load(jsonPath);
                 var errs = cfg.Validate();
                 if (errs.Count > 0) return string.Join("; ", errs);
-                string glb = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(System.IO.Path.GetFullPath(jsonPath)), cfg.GlbFile ?? "");
-                var model = await RobotModelLoader.LoadAsync(glb, cfg);
+                var model = await RobotModelLoader.LoadAsync(glbPath, cfg);
                 if (!Active) { Object.Destroy(model.Root); return "test mode ended while loading"; }
                 var robot = ConfiguredRobot.Create(model, cfg, RobotAlliance);
                 if (RobotObject != null) { RobotObject.SetActive(false); Object.Destroy(RobotObject); }
-                RobotObject = robot.gameObject; Robot = robot.Chassis; Custom = robot; CustomConfig = cfg;
+                RobotObject = robot.gameObject; Robot = robot.Chassis; Custom = robot; CustomConfig = cfg; CustomGlbPath = glbPath;
                 if (Link != null) { Link.Chassis = Robot; Link.Aux = robot.Mechanisms; }
                 var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
                 if (rig != null) rig.Target = RobotObject.transform;
                 return robot.Warnings.Count > 0 ? "warnings: " + string.Join("; ", robot.Warnings) : null;
             }
             catch (System.Exception e) { return e.Message; }
+        }
+
+        public static string CustomGlbPath { get; private set; }
+
+        /// <summary>回到內建車。</summary>
+        public static void UseBuiltinRobot()
+        {
+            if (!Active) return;
+            var b = BuiltinRobot.Create(RobotAlliance);
+            if (RobotObject != null) { RobotObject.SetActive(false); Object.Destroy(RobotObject); }
+            RobotObject = b.gameObject; Robot = b.Chassis; Custom = null; CustomConfig = null; CustomGlbPath = null; ConfigPath = null;
+            if (Link != null) { Link.Chassis = Robot; Link.Aux = null; }
+            var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
+            if (rig != null) rig.Target = RobotObject.transform;
+            PlayerPrefs.DeleteKey(RobotPrefKey); PlayerPrefs.Save();
         }
 
         public static void ResetRobot()
