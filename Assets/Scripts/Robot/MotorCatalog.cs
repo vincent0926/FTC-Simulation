@@ -22,6 +22,7 @@ namespace FtcSim
             ["gobilda-5203-435"] = Make("gobilda-5203-435", 435f, 1.85f, 9.2f, 0.25f, 384.5),
             ["gobilda-5203-1150"] = Make("gobilda-5203-1150", 1150f, 0.71f, 9.2f, 0.25f, 145.1),
             ["gobilda-5203-6000"] = Make("gobilda-5203-6000", 6000f, 0.147f, 9.2f, 0.25f, 28),
+            ["rev-core-hex"] = Make("rev-core-hex", 125f, 3.2f, 4.4f, 0.25f, 288),
             ["rev-hd-hex-40"] = Make("rev-hd-hex-40", 150f, 4.2f, 8.5f, 0.25f, 1120),
         };
 
