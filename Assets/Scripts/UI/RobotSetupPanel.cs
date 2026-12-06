@@ -14,6 +14,8 @@ namespace FtcSim
     public class RobotSetupPanel : MonoBehaviour
     {
         const float W = 520f;
+        const float X0 = 760f;   // TestHud 佔左上 20..740，面板放在它右邊
+        static bool SessionActive => TestModeSession.Link?.Model != null && TestModeSession.Link.Model.SessionActive;
         GUIStyle box, text, dim, small, warn, err, btn, btnOn, header, field;
         Vector2 partScroll, bodyScroll;
         bool expanded;
@@ -133,7 +135,7 @@ namespace FtcSim
             if (mouse == null || !mouse.leftButton.wasPressedThisFrame) return;
             float scale = Screen.height / 1080f;
             Vector2 mp = mouse.position.ReadValue();
-            if (mp.x < 20f * scale || mp.x > (20f + W) * scale) PickAt(model, cam, mp);
+            if (mp.x < X0 * scale || mp.x > (X0 + W) * scale) PickAt(model, cam, mp);
         }
 
         void PickAt(LoadedRobotModel model, Camera cam, Vector3 mouse)
@@ -157,13 +159,13 @@ namespace FtcSim
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1f));
             if (!expanded)
             {
-                if (GUI.Button(new Rect(20f, 20f, 220f, 38f), "▶ 機器人設定", btn)) expanded = true;
+                if (GUI.Button(new Rect(X0, 20f, 220f, 38f), "▶ 機器人設定", btn)) expanded = true;
                 return;
             }
 
             var cfg = TestModeSession.CustomConfig;
             var model = TestModeSession.Custom?.Model;
-            GUILayout.BeginArea(new Rect(20f, 20f, W, 1040f), box);
+            GUILayout.BeginArea(new Rect(X0, 20f, W, 1040f), box);
             GUILayout.BeginHorizontal();
             GUILayout.Label("機器人設定", header);
             GUILayout.FlexibleSpace();
@@ -173,13 +175,15 @@ namespace FtcSim
             if (message.Length > 0) GUILayout.Label(message, message.StartsWith("已") ? dim : warn);
 
             GUILayout.BeginHorizontal();
-            if (Button("載入 GLB / JSON…")) LoadFile();
-            if (Button("使用內建車", cfg != null)) { TestModeSession.UseBuiltinRobot(); selected = null; message = ""; }
+            bool locked = SessionActive;
+            if (locked) GUILayout.Label("OpMode 執行中：先 STOP 才能換機器人或套用設定", warn);
+            if (Button("載入 GLB / JSON…", !locked)) LoadFile();
+            if (Button("使用內建車", cfg != null && !locked)) { TestModeSession.UseBuiltinRobot(); selected = null; message = ""; }
             GUILayout.EndHorizontal();
             if (cfg == null || model == null) { GUILayout.EndArea(); return; }
 
             GUILayout.BeginHorizontal();
-            if (Button("套用（重建機器人）")) Apply();
+            if (Button("套用（重建機器人）", !locked)) Apply();
             if (Button("儲存 JSON")) Save();
             GUILayout.EndHorizontal();
             var errs = cfg.Validate();
@@ -254,7 +258,8 @@ namespace FtcSim
                 float g = p.GearRatio; if (FloatField("gear" + path, "齒輪比（馬達:輸出）", ref g) && g > 0f) p.GearRatio = g;
                 float r = p.RadiusM; if (FloatField("rad" + path, "半徑 (m)", ref r) && r > 0f) p.RadiusM = r;
             }
-            if (p.Role != PartRole.Cosmetic) p.Reversed = GUILayout.Toggle(p.Reversed, p.Role == PartRole.Wheel ? "反向安裝" : "機構方向相反（正功率往外）", text);
+            if (p.Role != PartRole.Cosmetic && p.Role != PartRole.Wheel) p.Reversed = GUILayout.Toggle(p.Reversed, "機構方向相反（正功率往外）", text);
+            if (p.Role == PartRole.Wheel) GUILayout.Label("底盤輪：馬達固定 goBILDA 312 rpm、齒比 1；反向請在程式裡 setDirection", small);
             if (p.Role != PartRole.Cosmetic) Vec3Field("axis" + path, "旋轉軸（零件本地）", ref p.SpinAxis);
         }
 

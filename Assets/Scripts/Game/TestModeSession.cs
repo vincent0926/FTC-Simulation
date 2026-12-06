@@ -104,6 +104,7 @@ namespace FtcSim
         public static async System.Threading.Tasks.Task<string> UseRobotConfig(RobotConfig cfg, string glbPath)
         {
             if (!Active) return "test mode not active";
+            if (ProgramMode && Link.Model != null && Link.Model.SessionActive) return "OpMode is running: STOP before changing the robot";
             try
             {
                 var errs = cfg.Validate();
@@ -127,6 +128,7 @@ namespace FtcSim
         public static void UseBuiltinRobot()
         {
             if (!Active) return;
+            if (ProgramMode && Link.Model != null && Link.Model.SessionActive) return;
             var b = BuiltinRobot.Create(RobotAlliance);
             if (RobotObject != null) { RobotObject.SetActive(false); Object.Destroy(RobotObject); }
             RobotObject = b.gameObject; Robot = b.Chassis; Custom = null; CustomConfig = null; CustomGlbPath = null; ConfigPath = null;

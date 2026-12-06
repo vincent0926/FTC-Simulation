@@ -89,17 +89,20 @@ namespace FtcSim
             modelRoot.localRotation = Quaternion.Euler(cfg.ModelRotationEuler);
         }
 
-        public static Bounds ComputeBounds(Transform root)
+        /// <summary>
+        /// 渲染器外框（含根物件自己的縮放與旋轉，單位 = 公尺）。space = null 取世界座標；否則轉到 space 的本地座標。
+        /// 注意：不能用 searchRoot 自己當 space，那會把 ModelScale / ModelRotation 抵銷掉（尺寸檢查與貼地都會算錯）。
+        /// </summary>
+        public static Bounds ComputeBounds(Transform searchRoot, Transform space = null)
         {
             Bounds b = default; bool any = false;
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true))
+            foreach (var r in searchRoot.GetComponentsInChildren<Renderer>(true))
             {
-                // renderer bounds are world space; bring corners into root space
                 var wb = r.bounds;
                 for (int i = 0; i < 8; i++)
                 {
                     var corner = wb.center + Vector3.Scale(wb.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                    var p = root.InverseTransformPoint(corner);
+                    var p = space != null ? space.InverseTransformPoint(corner) : corner;
                     if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p);
                 }
             }
@@ -127,7 +130,7 @@ namespace FtcSim
             }
             UnwrapScene(root.transform);
             if (cfg != null) ApplyCorrection(root.transform, cfg);
-            var m = new LoadedRobotModel { Root = root, Parts = Enumerate(root.transform), Bounds = ComputeBounds(root.transform) };
+            var m = new LoadedRobotModel { Root = root, Parts = Enumerate(root.transform), Bounds = ComputeBounds(root.transform) };   // root 在世界原點、無旋轉縮放：世界座標 = 機器人座標
             CheckSize(m);
             return m;
         }

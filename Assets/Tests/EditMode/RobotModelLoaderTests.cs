@@ -129,3 +129,69 @@ namespace FtcSim.Tests
         }
     }
 }
+
+namespace FtcSim.Tests
+{
+    public class ModelBoundsTests
+    {
+        GameObject _root;
+        [TearDown] public void Td() { if (_root) Object.DestroyImmediate(_root); }
+
+        static GameObject Cube(Transform parent, Vector3 size)
+        {
+            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(g.GetComponent<Collider>());
+            g.transform.SetParent(parent, false);
+            g.transform.localScale = size;
+            return g;
+        }
+
+        [Test]
+        public void Bounds_IncludeRootScale_SoMillimetreFixClearsWarning()
+        {
+            _root = new GameObject("root");
+            Cube(_root.transform, new Vector3(457f, 300f, 457f));          // 以 mm 匯出的 18 in 方塊
+            var m = new LoadedRobotModel { Root = _root };
+            m.Bounds = RobotModelLoader.ComputeBounds(_root.transform);
+            RobotModelLoader.CheckSize(m);
+            Assert.AreEqual(1, m.Warnings.Count);                           // 還沒縮放：提示
+            RobotModelLoader.ApplyCorrection(_root.transform, new RobotConfig { ModelScale = 0.001f });
+            m.Warnings.Clear();
+            m.Bounds = RobotModelLoader.ComputeBounds(_root.transform);
+            RobotModelLoader.CheckSize(m);
+            Assert.IsEmpty(m.Warnings);                                     // 縮放後 0.457 m：不再提示
+            Assert.AreEqual(0.457f, m.Bounds.size.x, 1e-3f);
+        }
+
+        [Test]
+        public void Bounds_IncludeRootRotation_ZUpExportLiftsToFloor()
+        {
+            _root = new GameObject("robotRoot");
+            var model = new GameObject("model");
+            model.transform.SetParent(_root.transform, false);
+            Cube(model.transform, new Vector3(0.4f, 0.4f, 0.1f));          // Z 向上匯出：「高」是 Z = 0.1，Y 方向是 0.4
+            model.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f); // 轉正：Z 軸變成 Y 軸
+            var b = RobotModelLoader.ComputeBounds(_root.transform, _root.transform);
+            Assert.AreEqual(0.1f, b.size.y, 1e-3f);
+            Assert.AreEqual(0.4f, b.size.z, 1e-3f);
+            // 和 ConfiguredRobot.Create 一樣把最低點抬到 y = 0
+            var lp = model.transform.localPosition; lp.y -= b.min.y; model.transform.localPosition = lp;
+            Assert.AreEqual(0f, RobotModelLoader.ComputeBounds(_root.transform, _root.transform).min.y, 1e-4f);
+        }
+    }
+
+    public class RobotConfigValidationTests
+    {
+        static RobotConfig WithWheel(string motor, float gear, bool reversed)
+        {
+            var c = new RobotConfig();
+            c.Parts.Add(new PartConfig { NodePath = "w", Role = PartRole.Wheel, Corner = WheelCorner.FrontLeft, MotorId = motor, GearRatio = gear, Reversed = reversed });
+            return c;
+        }
+
+        [Test] public void Wheel312Gear1_Valid() => Assert.IsEmpty(WithWheel("gobilda-5203-312", 1f, false).Validate());
+        [Test] public void Wheel435_Rejected() => Assert.IsTrue(WithWheel("gobilda-5203-435", 1f, false).Validate().Exists(e => e.Contains("312")));
+        [Test] public void WheelGear2_Rejected() => Assert.IsTrue(WithWheel("gobilda-5203-312", 2f, false).Validate().Exists(e => e.Contains("gear ratio")));
+        [Test] public void WheelReversed_Rejected() => Assert.IsTrue(WithWheel("gobilda-5203-312", 1f, true).Validate().Exists(e => e.Contains("reversing")));
+    }
+}

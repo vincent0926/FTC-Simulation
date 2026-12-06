@@ -94,6 +94,10 @@ namespace FtcSim
                 if (p.Role == PartRole.Wheel && p.Corner == WheelCorner.None) errs.Add($"{p.NodePath}: wheel needs a corner");
                 if (p.Role == PartRole.Wheel && p.Corner != WheelCorner.None && !corners.Add(p.Corner))
                     errs.Add($"two wheels on corner {p.Corner}");
+                // 這一版 Java 端的底盤馬達固定是 goBILDA 5203 312 rpm（537.7 tick/rev）、左右鏡像安裝；其他設定會讓速度與 tick 對不起來
+                if (p.Role == PartRole.Wheel && p.MotorId != "gobilda-5203-312") errs.Add($"{p.NodePath}: drive wheels must use gobilda-5203-312 in this version (host drive motors are fixed)");
+                if (p.Role == PartRole.Wheel && !Mathf.Approximately(p.GearRatio, 1f)) errs.Add($"{p.NodePath}: drive wheel gear ratio must be 1 in this version");
+                if (p.Role == PartRole.Wheel && p.Reversed) errs.Add($"{p.NodePath}: reversing a drive wheel is not supported yet (use setDirection in the program)");
                 if (p.GearRatio <= 0f) errs.Add($"{p.NodePath}: gear ratio must be > 0");
             }
             if (Capacity < 0) errs.Add("capacity must be >= 0");

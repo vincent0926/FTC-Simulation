@@ -42,11 +42,11 @@ namespace FtcSim
 
             // 模型放在車身下:原點 = 車中心,高度讓最低點貼地
             model.Root.transform.SetParent(go.transform, false);
-            var b = model.Bounds;
+            var b0 = RobotModelLoader.ComputeBounds(go.transform, go.transform);   // 含縮放與旋轉（go 此時在世界原點）
             var lp = model.Root.transform.localPosition;
-            lp.y -= b.min.y * model.Root.transform.localScale.y;   // 只在 Y 方向抬到地面
+            lp.y -= b0.min.y;   // 只在 Y 方向抬到地面
             model.Root.transform.localPosition = lp;
-            var bounds = RobotModelLoader.ComputeBounds(go.transform);
+            var bounds = RobotModelLoader.ComputeBounds(go.transform, go.transform);
 
             var col = go.AddComponent<BoxCollider>();
             if (cfg.AutoCollision) { col.center = bounds.center; col.size = bounds.size; }
