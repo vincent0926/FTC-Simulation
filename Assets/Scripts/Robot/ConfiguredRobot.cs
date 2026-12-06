@@ -9,6 +9,7 @@ namespace FtcSim
         public MecanumChassis Chassis { get; private set; }
         public RobotConfig Config { get; private set; }
         public LoadedRobotModel Model { get; private set; }
+        public RobotMechanisms Mechanisms { get; private set; }
         public readonly List<string> Warnings = new List<string>();
 
         class Spinner { public Transform T; public Quaternion Rest; public Vector3 Axis; public int Wheel = -1; public float Sign = 1f; public PartConfig Part; }
@@ -60,6 +61,7 @@ namespace FtcSim
             robot.Chassis = ch;
             ch.Mass = cfg.MassKg;
             robot.Setup(go.transform, ch, cfg, model);
+            robot.Mechanisms = RobotMechanisms.Attach(go, cfg, model, ch);
 
             BuiltinRobot.StartPose(alliance, out var xz, out var h);
             ch.SetPose(xz, h);

@@ -89,7 +89,7 @@ namespace FtcSim
                 var robot = ConfiguredRobot.Create(model, cfg, RobotAlliance);
                 if (RobotObject != null) { RobotObject.SetActive(false); Object.Destroy(RobotObject); }
                 RobotObject = robot.gameObject; Robot = robot.Chassis; Custom = robot; CustomConfig = cfg;
-                if (Link != null) Link.Chassis = Robot;
+                if (Link != null) { Link.Chassis = Robot; Link.Aux = robot.Mechanisms; }
                 var rig = Camera.main != null ? Camera.main.GetComponent<CameraRig>() : null;
                 if (rig != null) rig.Target = RobotObject.transform;
                 return robot.Warnings.Count > 0 ? "warnings: " + string.Join("; ", robot.Warnings) : null;
